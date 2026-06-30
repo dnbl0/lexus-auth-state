@@ -79,6 +79,16 @@ export function TopNav({
     setNotes(canBookService ? initialNotifications : []);
   }, [canBookService]);
 
+  // Lock background scroll while the notifications panel is open so the page
+  // beneath the scrim stays put (matches the mobile drawer / flyout behaviour).
+  useEffect(() => {
+    if (!bellOpen) return;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [bellOpen]);
+
   const openBell = () => setBellOpen((o) => !o);
   const markAllRead = () =>
     setNotes((ns) => ns.map((n) => ({ ...n, unread: false })));
