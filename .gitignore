@@ -2,3 +2,7 @@ node_modules
 dist
 *.local
 .DS_Store
+
+# Storybook build output. The deployed copy lives in folio/assets/storybook/
+# (served by the Pages workflow); this root build dir is redundant in git.
+storybook-static
