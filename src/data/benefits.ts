@@ -18,21 +18,21 @@ export const lifestyleOffers: LifestyleOffer[] = [
     brand: "Jackalope Hotel",
     location: "Mornington Peninsula",
     redemptions: 2,
-    image: "/assets/offer-sofitel-gc.png",
+    image: "assets/offer-sofitel-gc.png",
   },
   {
     id: "raes",
     brand: "Raes on Wategos",
     location: "Byron Bay",
     redemptions: 4,
-    image: "/assets/offer-sofitel-adl.png",
+    image: "assets/offer-sofitel-adl.png",
   },
   {
     id: "emirates",
     brand: "Emirates One&Only Wolgan Valley",
     location: "Greater Blue Mountains",
     redemptions: 1,
-    image: "/assets/offer-crown-syd.png",
+    image: "assets/offer-crown-syd.png",
   },
 ];
 
@@ -59,5 +59,5 @@ export const discoverEncore = {
   title: "Share the Encore experience",
   body: "Invite a friend to test drive a Lexus and you'll both receive an exclusive concierge dining experience on us.",
   cta: "Send an invitation",
-  image: "/assets/encore-discover.png",
+  image: "assets/encore-discover.png",
 };

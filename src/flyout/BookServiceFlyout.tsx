@@ -331,7 +331,9 @@ export function BookServiceFlyout({ open }: { open: boolean }) {
           {serviceTimes.map((t) => (
             <button
               key={t}
+              type="button"
               className={`timeslot${time === t ? " is-active" : ""}`}
+              aria-pressed={time === t}
               onClick={() => setTime(t)}
             >
               {t}

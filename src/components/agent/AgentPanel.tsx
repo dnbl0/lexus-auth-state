@@ -119,7 +119,7 @@ export function AgentPanel({
   return (
     <>
       <div
-        className={`agent-scrim${open ? " is-open" : ""}`}
+        className={`scrim agent-scrim${open ? " is-open" : ""}`}
         onClick={flyout.close}
         aria-hidden="true"
       />
@@ -285,6 +285,7 @@ export function AgentPanel({
               ref={inputRef}
               className="agent-composer__input"
               rows={1}
+              aria-label="Message Lexus Concierge"
               placeholder="Ask Lexus Concierge anything…"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}

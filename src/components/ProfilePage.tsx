@@ -93,15 +93,6 @@ export function ProfilePage({
               </button>
             </header>
             <DataTable rows={shownPersonal} />
-            {canEditProfile && (
-              <button
-                className="link-arrow profile__pwlink"
-                type="button"
-                onClick={() => openFlyout("change-password")}
-              >
-                Change password <ChevronRight width={15} height={15} />
-              </button>
-            )}
           </section>
 
           {/* Interests */}

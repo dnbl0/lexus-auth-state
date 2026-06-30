@@ -4,14 +4,25 @@
  * (Documents/folio/lexus-ds/tokens/tokens.css).
  */
 :root {
-  /* ---- Brand scales ---- */
+  /* ---- Brand scales ----
+   * Complete Lexus DS primitive ramps (50/100–900/1000 + alpha variants).
+   * The semantic + component tiers below anchor onto these. */
   --ld-color-lexus-smoke-100: #fafaf9;
+  --ld-color-lexus-smoke-200: #f6f5f3;
   --ld-color-lexus-smoke-300: #f1f0ec;
+  --ld-color-lexus-smoke-400: #edebe6;
   --ld-color-lexus-smoke-500: #e8e6e0;
+  --ld-color-lexus-smoke-600: #e3e1da;
   --ld-color-lexus-smoke-700: #dfdcd4;
+  --ld-color-lexus-smoke-800: #dad8ce;
+  --ld-color-lexus-smoke-900: #d6d3c8;
+  --ld-color-lexus-smoke-1000: #b6b6b5;
+  --ld-color-lexus-smoke-opacity-30: rgba(232, 230, 224, 0.3);
+  --ld-color-lexus-smoke-opacity-50: rgba(232, 230, 224, 0.5);
 
   --ld-color-lexus-deepblue-50: #6e727e;
   --ld-color-lexus-deepblue-100: #303547;
+  --ld-color-lexus-deepblue-200: #2e3243;
   --ld-color-lexus-deepblue-300: #2b2f3e;
   --ld-color-lexus-deepblue-400: #272a39;
   --ld-color-lexus-deepblue-500: #232632;
@@ -19,11 +30,38 @@
   --ld-color-lexus-deepblue-700: #1b1d25;
   --ld-color-lexus-deepblue-800: #181a20;
   --ld-color-lexus-deepblue-900: #15171d;
+  --ld-color-lexus-deepblue-opacity-30: rgba(35, 38, 50, 0.3);
+  --ld-color-lexus-deepblue-opacity-50: rgba(35, 38, 50, 0.5);
 
+  --ld-color-lexus-inari-100: #f8d2c3;
+  --ld-color-lexus-inari-200: #f5bfa9;
+  --ld-color-lexus-inari-300: #f0a384;
+  --ld-color-lexus-inari-400: #ea7b50;
+  --ld-color-lexus-inari-500: #cc4c19;
+  --ld-color-lexus-inari-600: #8f3511;
+  --ld-color-lexus-inari-700: #64250c;
+  --ld-color-lexus-inari-800: #461a08;
+  --ld-color-lexus-inari-900: #311206;
+
+  --ld-color-lexus-ochre-100: #f8bfc0;
+  --ld-color-lexus-ochre-200: #f5a3a5;
+  --ld-color-lexus-ochre-300: #f07c7d;
   --ld-color-lexus-ochre-400: #e94345;
   --ld-color-lexus-ochre-500: #bb1619;
-  --ld-color-lexus-inari-500: #cc4c19;
+  --ld-color-lexus-ochre-600: #830f11;
+  --ld-color-lexus-ochre-700: #5c0a0c;
+  --ld-color-lexus-ochre-800: #400708;
+  --ld-color-lexus-ochre-900: #2d0506;
+
+  --ld-color-lexus-clay-100: #f8e7bf;
+  --ld-color-lexus-clay-200: #f5dda3;
+  --ld-color-lexus-clay-300: #f0ce7c;
   --ld-color-lexus-clay-400: #e9b943;
+  --ld-color-lexus-clay-500: #bb8c16;
+  --ld-color-lexus-clay-600: #83620f;
+  --ld-color-lexus-clay-700: #5c440a;
+  --ld-color-lexus-clay-800: #403007;
+  --ld-color-lexus-clay-900: #2d2205;
 
   /* ---- Lexus DS colour system ----
    * The authoritative semantic colour tokens from the Lexus DS export
@@ -199,7 +237,7 @@
   --ld-s-typography-heading5-paragraph-spacing: 16px;
   --ld-s-typography-heading5-text-case: uppercase;
   --ld-s-typography-heading6-font-family: Nobel, arial, sans-serif;
-  --ld-s-typography-heading6-font-weight: 400;
+  --ld-s-typography-heading6-font-weight: 300;
   --ld-s-typography-heading6-line-height: 1.15;
   --ld-s-typography-heading6-font-size: 18px;
   --ld-s-typography-heading6-letter-spacing: calc(20px * 0.02);
@@ -255,7 +293,7 @@
   --ld-s-typography-price1-paragraph-spacing: 32px;
   --ld-s-typography-price1-text-case: none;
   --ld-s-typography-label1-font-family: Nobel, arial, sans-serif;
-  --ld-s-typography-label1-font-weight: 700;
+  --ld-s-typography-label1-font-weight: 300;
   --ld-s-typography-label1-line-height: 1;
   --ld-s-typography-label1-font-size: 12px;
   --ld-s-typography-label1-letter-spacing: 1.44px;
@@ -773,6 +811,9 @@
   --accent-bright: #c41f22;
   --accent-electrified: #1a52cc;
   --success: #277821;
+  /* Re-tinted darker so warning text clears WCAG AA (4.5:1) on light surfaces —
+   * the DS amber (#e69e1a) only reaches ~2:1 on the light smoke palette. */
+  --warning: #8a5e00;
   --error: #c41540;
   --ld-color-lexus-clay-400: #7a6223;
 
@@ -880,6 +921,8 @@
     --accent-bright: #c41f22;
     --accent-electrified: #1a52cc;
     --success: #277821;
+    /* See [data-theme="light"] — AA-safe warning text on light surfaces. */
+    --warning: #8a5e00;
     --error: #c41540;
     --ld-color-lexus-clay-400: #7a6223;
 

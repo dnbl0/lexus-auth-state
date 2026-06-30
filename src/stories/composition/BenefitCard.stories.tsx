@@ -44,7 +44,7 @@ const onDemand = benefits.find((b) => b.id === "on-demand")!;
 
 export const Interactive: Story = {
   render: () => (
-    <div style={{ width: 320 }}>
+    <div style={{ width: "100%", maxWidth: 320, margin: "0 auto" }}>
       <BenefitCard benefit={valet} ctaLabel="Book now" onClick={() => {}} />
     </div>
   ),
@@ -52,7 +52,7 @@ export const Interactive: Story = {
 
 export const Static: Story = {
   render: () => (
-    <div style={{ width: 320 }}>
+    <div style={{ width: "100%", maxWidth: 320, margin: "0 auto" }}>
       <BenefitCard benefit={onDemand} />
     </div>
   ),

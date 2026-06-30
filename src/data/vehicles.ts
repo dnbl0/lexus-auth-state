@@ -15,7 +15,6 @@ export interface Vehicle {
   vin: string;
   rego: string;
   odometer: string;
-  connected: boolean;
   encore: boolean;
   nextService: string | null;
   pending?: boolean;
@@ -28,11 +27,10 @@ export const vehicles: Vehicle[] = [
     name: "UX 300e Sports Luxury",
     shortName: "UX 300e",
     bodyType: "Compact SUV",
-    image: "/assets/vehicle.png",
+    image: "assets/vehicle.png",
     vin: "JTHX9AAA000000123",
     rego: "LMN456",
     odometer: "12,480 km",
-    connected: false,
     encore: true,
     nextService: null,
   },
@@ -42,11 +40,10 @@ export const vehicles: Vehicle[] = [
     name: "NX 450h+ F Sport",
     shortName: "NX 450h+",
     bodyType: "Mid-size SUV",
-    image: "/assets/vehicle-2.png",
+    image: "assets/vehicle-2.png",
     vin: "JTJYARBZ000000456",
     rego: "ABC123",
     odometer: "28,910 km",
-    connected: true,
     encore: true,
     nextService: "12 Aug 2026 · Lexus of Brighton",
   },

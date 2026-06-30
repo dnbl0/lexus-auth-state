@@ -50,7 +50,7 @@ type Story = StoryObj<typeof DatePicker>;
 function Controlled() {
   const [v, setV] = useState("");
   return (
-    <div style={{ width: 340 }}>
+    <div style={{ width: "100%", maxWidth: 340, margin: "0 auto" }}>
       <DatePicker
         label="Service date"
         required

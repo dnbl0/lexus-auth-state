@@ -3,12 +3,10 @@
    Right-anchored, full-height, streaming transcript + live steps.
    ============================================================ */
 
+/* Dim + blur come from the shared .scrim class; this adds the stacking layer
+ * and the open/close fade. */
 .agent-scrim {
-  position: fixed;
-  inset: 0;
   z-index: 210;
-  background: var(--canvas-scrim);
-  backdrop-filter: blur(3px);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-3) var(--ease-decelerate);

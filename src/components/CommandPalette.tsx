@@ -10,7 +10,7 @@ type Section = "Dashboard" | "My Lexus" | "Encore" | "Profile";
 
 interface Result {
   id: string;
-  group: "Sections" | "Vehicles" | "Benefits" | "Manuals" | "Dealers" | "Service history" | "Actions";
+  group: "Quick actions" | "Sections" | "Vehicles" | "Benefits" | "Manuals" | "Dealers" | "Service history" | "Actions";
   label: string;
   meta?: string;
   run: () => void;
@@ -23,6 +23,8 @@ export function CommandPalette({
   benefits,
   canBookService = true,
   canUseConcierge = true,
+  canAddVehicle = true,
+  canRedeemEncore = true,
 }: {
   onNavigate: (section: Section) => void;
   onOpenVehicle: (id: string) => void;
@@ -30,6 +32,8 @@ export function CommandPalette({
   benefits: Benefit[];
   canBookService?: boolean;
   canUseConcierge?: boolean;
+  canAddVehicle?: boolean;
+  canRedeemEncore?: boolean;
 }) {
   const { open: openFlyout } = useFlyout();
   const [open, setOpen] = useState(false);
@@ -143,22 +147,82 @@ export function CommandPalette({
     action("Refer a friend", "refer-friend");
     action("Open settings", "settings");
     action("Show upcoming", "upcoming");
-    if (canBookService) action("Add a vehicle", "add-vehicle");
+    if (canAddVehicle) action("Add a vehicle", "add-vehicle");
     return r;
-  }, [onNavigate, onOpenVehicle, openFlyout, vehicles, benefits, canBookService, canUseConcierge]);
+  }, [onNavigate, onOpenVehicle, openFlyout, vehicles, benefits, canBookService, canUseConcierge, canAddVehicle]);
+
+  // Empty-state shortlist: only the quick actions/links that make sense for
+  // THIS account holder, in priority order, rather than every section + item.
+  const quickActions = useMemo<Result[]>(() => {
+    const out: Result[] = [];
+    const add = (id: string, label: string, run: () => void, meta?: string) =>
+      out.push({ id, group: "Quick actions", label, meta, run });
+    const primary = vehicles[0];
+
+    if (canBookService)
+      add("q-book", "Book a service", () =>
+        route(() => openFlyout("book-service"))
+      );
+    if (canUseConcierge)
+      add("q-concierge", "Open concierge", () =>
+        route(() => openFlyout("concierge"))
+      );
+    if (primary)
+      add("q-vehicles", "Manage your vehicles", () =>
+        route(() => onNavigate("My Lexus"))
+      );
+    if (canBookService)
+      add("q-upcoming", "Upcoming bookings", () =>
+        route(() => openFlyout("upcoming"))
+      );
+    if (canAddVehicle && !primary)
+      add("q-add", "Add a vehicle", () =>
+        route(() => openFlyout("add-vehicle"))
+      );
+    if (benefits.length)
+      add(
+        "q-encore",
+        canRedeemEncore ? "Encore benefits" : "Discover Encore",
+        () => route(() => onNavigate("Encore"))
+      );
+    add("q-profile", "Profile & settings", () =>
+      route(() => onNavigate("Profile"))
+    );
+
+    return out.slice(0, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    vehicles,
+    benefits,
+    canBookService,
+    canUseConcierge,
+    canAddVehicle,
+    canRedeemEncore,
+    openFlyout,
+    onNavigate,
+  ]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    if (!needle) return allResults.slice(0, 24);
-    return allResults
-      .filter(
-        (r) =>
-          r.label.toLowerCase().includes(needle) ||
-          (r.meta?.toLowerCase().includes(needle) ?? false) ||
-          r.group.toLowerCase().includes(needle)
-      )
-      .slice(0, 50);
-  }, [allResults, q]);
+    // Empty state: the account-relevant quick actions, nothing more.
+    if (!needle) return quickActions;
+    // While searching, cap each group so a broad match can't flood the panel.
+    const matches = allResults.filter(
+      (r) =>
+        r.label.toLowerCase().includes(needle) ||
+        (r.meta?.toLowerCase().includes(needle) ?? false) ||
+        r.group.toLowerCase().includes(needle)
+    );
+    const perGroup = new Map<Result["group"], number>();
+    const capped: Result[] = [];
+    for (const r of matches) {
+      const n = perGroup.get(r.group) ?? 0;
+      if (n >= 5) continue;
+      perGroup.set(r.group, n + 1);
+      capped.push(r);
+    }
+    return capped;
+  }, [allResults, quickActions, q]);
 
   // Group results for display.
   const grouped = useMemo(() => {
@@ -200,7 +264,8 @@ export function CommandPalette({
             ref={inputRef}
             type="text"
             className="cmdk__input"
-            placeholder="Search Lexus — vehicles, dealers, manuals, actions…"
+            aria-label="Search My Lexus"
+            placeholder="Search My Lexus…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}

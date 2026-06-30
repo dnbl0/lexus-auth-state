@@ -104,7 +104,7 @@ function systemInstruction(ctx: UserContext): string {
       (v) =>
         `${v.shortName} (id "${v.id}"${
           v.nextService ? `, service due ${v.nextService}` : ""
-        }${v.connected ? "" : ", not connected"})`
+        })`
     )
     .join("; ");
   const radar = ctx.insights.map((i) => i.title).join("; ") || "nothing pressing";

@@ -20,6 +20,41 @@
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(8px);
 }
+/* While the notifications panel is open, lift the whole nav (and its
+   full-page scrim + popover) above the rest of the app — including the
+   concierge FAB (z-index 220) — so the overlay covers everything. */
+.topnav.is-overlay {
+  z-index: 230;
+}
+/* Keep the nav contents painting above the scrim so the header stays visible
+   (the scrim should dim only the page beneath, like the flyout overlay). The
+   notepop popover lives inside this and stacks above via its own z-index. */
+.topnav.is-overlay .topnav__inner {
+  position: relative;
+  z-index: 2;
+}
+/* The limited/guest account renders the app in the light theme, but the top
+   nav (and its account/notification dropdowns, which are descendants) keeps the
+   dark palette. Re-point the app colour tokens to their dark values for this
+   subtree — using resolved values because the semantic --ld-s-color-* layer is
+   flipped to light at :root, so var() refs would resolve light here. */
+:root[data-theme="light"] .topnav {
+  --canvas: #15171d;
+  --canvas-raised: #1e212b;
+  --surface: #1c1f28;
+  --surface-raised: #2b2f3e;
+  --surface-hover: #303547;
+  --elevation-inset: #181a20;
+  --fg: #e8e6e0;
+  --fg-strong: var(--ld-color-lexus-smoke-100);
+  --fg-muted: #9b9ea6;
+  --fg-dim: #9499a1;
+  --fg-on-accent: #232632;
+  --accent-bright: #f47a7c;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --overlay-hover: rgba(255, 255, 255, 0.06);
+}
 .topnav__inner {
   height: var(--nav-height);
   display: flex;
@@ -37,14 +72,17 @@
   margin-left: 8px;
 }
 .topnav__link {
-  font-size: var(--ld-s-typography-body2-font-size);
+  font-family: var(--ld-s-typography-heading1-font-family);
+  font-size: var(--ld-s-typography-label2-font-size);
   font-weight: var(--ld-s-typography-label2-font-weight);
+  line-height: 1;
   letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-align: center;
   text-transform: uppercase;
   color: var(--fg-muted);
   padding: 6px 0;
   position: relative;
-  transition: color var(--dur) var(--ease);
+  transition: color var(--dur) var(--ease), opacity 0.3s ease-in-out;
 }
 .topnav__link::after {
   content: "";
@@ -92,13 +130,12 @@
   background: var(--accent-bright);
   border: 1.5px solid var(--canvas);
 }
-.topnav__book {
-  margin-left: 2px;
-}
 .topnav__search {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-3);
+  width: clamp(200px, 18vw, 300px);
   height: 36px;
   padding: 0 12px 0 14px;
   background: var(--elevation-inset);
@@ -113,20 +150,9 @@
   color: var(--fg);
   border-color: var(--fg-muted);
 }
-.topnav__search kbd {
-  font-family: inherit;
-  font-size: var(--ld-s-typography-label2-font-size);
-  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
-  padding: 2px 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--fg);
-}
-@media (max-width: 1080px) {
-  .topnav__search kbd {
-    display: none;
-  }
+.topnav__search svg {
+  flex: none;
+  color: inherit;
 }
 @media (max-width: 860px) {
   .topnav__search {
@@ -144,11 +170,8 @@
   z-index: 220;
   display: flex;
 }
+/* Dim + blur comes from the shared .scrim class; this only adds the fade-in. */
 .mobilenav__scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--canvas-scrim);
-  backdrop-filter: blur(3px);
   animation: fade var(--dur) var(--ease);
 }
 .mobilenav__panel {
@@ -182,7 +205,11 @@
   display: flex;
   flex-direction: column;
 }
+/* Items are a mix of <a> (Lexus links) and <button> (account sections) — keep
+   them full-width and left-aligned so both render identically in the column. */
 .mobilenav__item {
+  width: 100%;
+  text-align: left;
   padding: 18px 0;
   font-size: var(--ld-s-typography-body2-font-size);
   font-weight: var(--ld-s-typography-label2-font-weight);
@@ -190,10 +217,20 @@
   text-transform: uppercase;
   color: var(--fg-strong);
   border-bottom: 1px solid var(--border);
-  transition: color var(--dur) var(--ease);
+  transition: color var(--dur) var(--ease), padding var(--dur) var(--ease);
 }
 .mobilenav__item:hover {
   color: var(--accent-bright);
+}
+/* Current account section — inari accent rule on the leading edge. */
+.mobilenav__item.is-active {
+  padding-left: 14px;
+  color: var(--fg-strong);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* Gap between the account-section group and the Lexus links below it. */
+.mobilenav__list--secondary {
+  margin-top: var(--space-5);
 }
 .mobilenav__footer {
   margin-top: auto;
@@ -203,6 +240,13 @@
 }
 .mobilenav__cta {
   width: 100%;
+}
+/* Extra-small and small devices: the drawer spans 90% of the viewport (drop the
+ * fixed 320px cap) so the menu feels full-bleed on phones. */
+@media (max-width: 640px) {
+  .mobilenav__panel {
+    width: 90vw;
+  }
 }
 
 /* ---------- Account flyout ---------- */
@@ -224,7 +268,7 @@
   place-items: center;
   background: var(--surface-raised);
   color: var(--fg);
-  font-size: var(--ld-s-typography-body2-font-size);
+  font-size: var(--ld-s-typography-label1-font-size); /* 12px — avoids squashed initials */
   font-weight: var(--ld-s-typography-label1-font-weight);
   letter-spacing: var(--ld-s-typography-label2-letter-spacing);
   border: 1px solid var(--border-strong);
@@ -323,12 +367,28 @@
 }
 
 /* ---------- Notifications popover ---------- */
+/* Dim + blur comes from the shared .scrim class; this only adds the fade-in.
+   Renders as a sibling of .topnav__inner inside the raised nav, so it sits
+   between the page and the header: the header content (.topnav__inner, z-index
+   2) and the popover stay above it, while the scrim dims everything beneath the
+   nav — just like the flyout overlay.
+   The sticky top nav has a backdrop-filter, which makes it the containing
+   block for fixed-position children — so the shared .scrim's `inset: 0` would
+   only cover the header. Pin to the viewport explicitly so it dims the whole
+   page (the nav is raised above the rest of the app while open — see
+   .topnav.is-overlay). */
+.notepop__scrim {
+  inset: 0 auto auto 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 1;
+  animation: fade var(--dur) var(--ease);
+}
 .notepop {
   position: absolute;
   top: calc(100% + 14px);
   right: 0;
   width: 340px;
-  max-height: 420px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -342,27 +402,34 @@
 .notepop__head {
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
+  /* Wrap the actions below the title when they can't sit alongside it, with a
+     row gap so the wrapped row keeps clear of the title. */
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
   padding: 16px 18px 12px;
   border-bottom: 1px solid var(--border);
 }
 .notepop__title {
   margin: 0;
   font-size: var(--ld-s-typography-body2-font-size);
-  font-weight: var(--ld-s-typography-label1-font-weight);
+  font-weight: 300;
   letter-spacing: var(--ld-s-typography-heading5-letter-spacing);
   text-transform: uppercase;
   color: var(--fg-strong);
 }
 .notepop__actions {
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-4);
 }
 .notepop__clear {
   font-size: var(--ld-s-typography-label1-font-size);
   letter-spacing: var(--ld-s-typography-heading5-letter-spacing);
   text-transform: uppercase;
+  /* Keep each action on a single line — the wrap happens at the group level. */
+  white-space: nowrap;
   color: var(--fg-muted);
   transition: color var(--dur) var(--ease);
 }
@@ -408,18 +475,20 @@
 .notepop__itemtitle {
   margin: 0 0 4px;
   font-size: var(--ld-s-typography-body2-font-size);
-  font-weight: var(--ld-s-typography-label1-font-weight);
+  font-weight: 300;
   color: var(--fg-strong);
 }
 .notepop__itembody {
   margin: 0 0 6px;
   font-size: var(--ld-s-typography-body2-font-size);
+  font-weight: 300;
   line-height: 1.5;
   color: var(--fg-muted);
 }
 .notepop__itemtime {
   margin: 0;
   font-size: var(--ld-s-typography-label2-font-size);
+  font-weight: 300;
   letter-spacing: var(--ld-s-typography-heading5-letter-spacing);
   text-transform: uppercase;
   color: var(--fg-dim);
@@ -429,7 +498,24 @@
   padding: 26px 18px;
   text-align: center;
   font-size: var(--ld-s-typography-body2-font-size);
+  font-weight: 300;
   color: var(--fg-muted);
+}
+/* On phones, run the popover edge-to-edge across the viewport. It's pinned to
+   the nav rather than the bell (fixed; the backdrop-filtered topnav is its
+   containing block), and drops the side borders/radius for a clean full-bleed
+   sheet. */
+@media (max-width: 560px) {
+  .notepop {
+    position: fixed;
+    top: var(--nav-height);
+    left: 0;
+    right: 0;
+    width: 100vw;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+  }
 }
 
 /* ---------- Section (secondary) nav ---------- */
@@ -440,21 +526,44 @@
   top: var(--nav-height);
   z-index: 40;
 }
+.secnav__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
 .secnav__tabs {
   display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 30px;
   height: 52px;
   align-items: center;
 }
+/* Encore tier wordmark, moved here from the hero — sits opposite the tabs and
+   stays visible across sections (the bar is sticky). */
+.secnav__logo {
+  flex: none;
+  height: 22px;
+  width: auto;
+}
+/* The wordmark is solid white — invert it on the light (guest) theme so it
+   stays legible against the light nav. */
+:root[data-theme="light"] .secnav__logo {
+  filter: invert(1);
+}
 .secnav__tab {
-  font-size: var(--ld-s-typography-body2-font-size);
+  font-family: var(--ld-s-typography-heading1-font-family);
+  font-size: var(--ld-s-typography-label2-font-size);
   font-weight: var(--ld-s-typography-label2-font-weight);
+  line-height: 1;
   letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-align: center;
   text-transform: uppercase;
   color: var(--fg-muted);
   height: 100%;
   position: relative;
-  transition: color var(--dur) var(--ease);
+  transition: color var(--dur) var(--ease), opacity 0.3s ease-in-out;
 }
 .secnav__tab::after {
   content: "";
@@ -477,22 +586,39 @@
 }
 
 /* ---------- Hero ---------- */
+/* Replicates the lexus.com.au global hero (`.lx-global-hero`): a full-bleed,
+   full-viewport-height dark canvas with the key-visual centred on it. Height is
+   tunable via --lx-hero-height (their default is 100dvh). */
 .hero {
   position: relative;
-  height: clamp(320px, 44dvh, 520px);
+  width: 100%;
+  height: var(--lx-hero-height, 80vh);
+  background: var(--lx-hero-canvas, #161825);
   overflow: hidden;
   display: flex;
   align-items: flex-end;
 }
 .hero__bg {
+  /* Cover-fill the entire hero canvas so the key-visual never letterboxes onto
+     the dark backdrop on taller/wider viewports. The crop is biased downward
+     (object-position 55%) so the vehicle stays in frame while the surplus sky
+     is trimmed from the top. */
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 120%;
+  height: 100%;
   object-fit: cover;
-  object-position: center 35%;
-  will-change: transform;
-  transition: transform var(--dur-2) linear;
+  object-position: center 55%;
+  /* Lexus load animation: the key-visual resolves from blurred to sharp. */
+  animation: hero-blur-in 1s ease-in both;
+}
+@keyframes hero-blur-in {
+  from {
+    filter: blur(10px);
+  }
+  to {
+    filter: blur(0.1px);
+  }
 }
 .hero__scrim {
   position: absolute;
@@ -558,6 +684,34 @@
   position: relative;
   padding-bottom: 52px;
   width: 100%;
+  /* Lexus load animation: the header copy + CTAs ease up and fade in after the
+     key-visual has resolved (0.6s, 1s delay, backwards so it's held hidden). */
+  animation: hero-fade-up 0.6s var(--ease-decelerate, ease) 1s backwards;
+}
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero__bg,
+  .hero__content {
+    animation: none;
+  }
+}
+/* Lexus senkei brand line — a short inari-orange rule above the hero heading
+   (typography_senkeiLine: 3px solid --ld-color-lexus-inari-500). */
+.hero__senkei {
+  display: block;
+  width: 64px;
+  height: 3px;
+  margin: 0 0 20px;
+  background: #cc4c19;
 }
 .hero__eyebrow {
   display: flex;
@@ -611,9 +765,8 @@
 }
 
 /* ---------- Base-tier marketing hero ---------- */
-.hero--marketing {
-  height: clamp(280px, 42dvh, 380px);
-}
+/* Same full-bleed dark-canvas implementation as the greeting hero — height
+   comes from --lx-hero-height; only the scrim is strengthened below. */
 /* Stronger scrim than the light theme's default so white copy + CTAs read
    clearly over the brighter aspirational photo. */
 .hero--marketing .hero__scrim {
@@ -637,6 +790,20 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 30px;
+}
+/* Greeting (Encore/owner) hero: two CTAs share the row 50/50 within a capped
+   width — Lexus `Hero_heroButton` (flex: 1 0 calc(50% - gap)). The marketing
+   hero keeps its natural multi-button row. */
+.hero:not(.hero--marketing) .hero__ctas {
+  max-width: 480px;
+}
+.hero:not(.hero--marketing) .hero__cta {
+  /* Equal-width share when both fit; the nowrap min-content floor forces the
+     pair to stack full-width (rather than wrapping the label) once the row is
+     too narrow for both on one line. */
+  flex: 1 1 0;
+  white-space: nowrap;
+  padding-inline: 20px;
 }
 .hero__cta.btn--primary {
   background: #fff;
@@ -900,12 +1067,12 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 .bcard__title {
   margin: 0;
   font-size: var(--ld-s-typography-body2-font-size);
-  font-weight: var(--ld-s-typography-label1-font-weight);
+  font-weight: var(--ld-s-typography-heading1-font-weight);
   letter-spacing: var(--ld-s-typography-heading5-letter-spacing);
   text-transform: uppercase;
   color: var(--fg-strong);
@@ -1354,14 +1521,18 @@
 .vdetail__head {
   display: flex;
   flex-direction: column;
-  padding: 32px 0 0;
+  padding: 0;
   background: var(--canvas);
+}
+/* The hero is the header's only child and stretches to fill it, so its
+   gradient/border span the full vdetail__head height. The top padding that
+   used to sit on the header now lives on the hero, above the crumb. */
+.vdetail__head .vhero {
+  flex: 1;
+  padding-top: 32px;
 }
 .vdetail__head .crumb {
   margin-bottom: 8px;
-}
-.vdetail__head .vhero {
-  flex: 1;
 }
 .crumb {
   display: inline-flex;
@@ -2418,157 +2589,263 @@
   flex-wrap: wrap;
 }
 
-/* ---------- Service timeline ---------- */
-.timeline {
-  position: relative;
-  overflow: hidden;
-}
-.timeline__head {
+/* ---------- Service timeline (vertical rail) ---------- */
+.stimeline__head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-2);
 }
-.timeline__odo {
+.stimeline__odo {
   font-size: var(--ld-s-typography-label2-font-size);
   letter-spacing: var(--ld-s-typography-label1-letter-spacing);
   text-transform: uppercase;
   color: var(--fg-muted);
+  white-space: nowrap;
 }
-.timeline__lede {
-  margin: 0 0 var(--space-7);
+.stimeline__lede {
+  margin: 0 0 var(--space-6);
   font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-muted);
   max-width: 540px;
 }
-.timeline__rail {
-  position: relative;
-  margin: 0 var(--space-6) var(--space-6);
-  height: 220px;
+.stimeline__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
-.timeline__line {
+.stitem {
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  padding-bottom: var(--space-6);
+}
+.stitem:last-child {
+  padding-bottom: 0;
+}
+/* connecting rail running between consecutive markers */
+.stitem:not(:last-child)::before {
+  content: "";
   position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 1px;
+  left: 6px;
+  top: 20px;
+  bottom: -2px;
+  width: 1px;
   background: var(--border-strong);
 }
-.timeline__today {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 0;
-  border-left: 1.5px dashed color-mix(in srgb, var(--accent) 70%, transparent);
-  transform: translateX(-50%);
+.stitem__marker {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin-top: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--fg-muted);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--border-strong);
 }
-.timeline__todaylabel {
-  position: absolute;
-  top: -22px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px 8px;
+.stitem--up .stitem__marker {
+  background: var(--ld-color-lexus-clay-400);
+  box-shadow: 0 0 0 1px var(--border-tier),
+    0 0 12px color-mix(in srgb, var(--tier-clay) 60%, transparent);
+}
+.stitem__body {
+  flex: 1;
+  min-width: 0;
+}
+.stitem__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.stitem__title {
+  margin: 0;
+  font-size: var(--ld-s-typography-caption1-font-size);
+  font-weight: 300;
+  color: var(--fg-strong);
+}
+.stitem__status {
+  flex: none;
   font-size: var(--ld-s-typography-label2-font-size);
   letter-spacing: var(--ld-s-typography-label1-letter-spacing);
   text-transform: uppercase;
-  color: var(--accent-bright);
-  background: var(--canvas);
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-strong));
+  color: var(--fg-dim);
+  padding: 3px 10px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   white-space: nowrap;
 }
-.timeline__point {
-  position: absolute;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.stitem__status--up {
+  color: var(--ld-color-lexus-clay-400);
+  border-color: var(--border-tier);
 }
-.timeline__dot {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-pill);
-  background: var(--fg);
-  border: 3px solid var(--surface);
-  box-shadow: 0 0 0 1px var(--border-strong);
-  transition: transform var(--dur-2) var(--ease-emphasized);
-}
-.timeline__point:hover .timeline__dot {
-  transform: scale(1.15);
-}
-.timeline__point--up .timeline__dot {
-  background: var(--ld-color-lexus-clay-400);
-  box-shadow: 0 0 0 1px var(--border-tier), 0 0 12px
-    color-mix(in srgb, var(--tier-clay) 60%, transparent);
-}
-.timeline__card {
-  position: absolute;
-  top: 22px;
-  left: 50%;
-  transform: translateX(-50%);
-  min-width: 160px;
-  max-width: 220px;
-  text-align: center;
-  padding: var(--space-3);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-2) var(--ease);
-  z-index: 2;
-}
-.timeline__point:hover .timeline__card,
-.timeline__point:focus-within .timeline__card {
-  opacity: 1;
-}
-.timeline__point--up .timeline__card {
-  opacity: 1;
-}
-.timeline__point--up:not(:hover) .timeline__card {
-  top: -82px;
-}
-.timeline__date {
-  margin: 0 0 4px;
-  font-size: var(--ld-s-typography-label2-font-size);
-  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
-  text-transform: uppercase;
+.stitem__interval {
+  margin: 5px 0 0;
+  font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-muted);
 }
-.timeline__title {
-  margin: 0 0 2px;
+.stitem__meta {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   font-size: var(--ld-s-typography-body2-font-size);
-  font-weight: var(--ld-s-typography-label1-font-weight);
+  color: var(--fg-muted);
+}
+.stitem__date {
+  color: var(--fg);
+}
+
+/* ---------- Driving report ---------- */
+.dreport {
+  padding: 0;
+  overflow: hidden;
+}
+.dreport__hero {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 28px 28px 24px;
+  min-height: 210px;
+}
+.dreport__herotext {
+  position: relative;
+  z-index: 1;
+}
+.dreport__period {
+  margin: 0 0 12px;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
+}
+.dreport__metric {
+  margin: 0;
+  font-family: var(--ld-s-typography-heading1-font-family);
+  font-weight: 300;
+  font-size: 76px;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
   color: var(--fg-strong);
 }
-.timeline__meta {
-  margin: 0;
+.dreport__metriclabel {
+  margin: 12px 0 0;
+  font-size: var(--ld-s-typography-body2-font-size);
+  line-height: 1.45;
+  color: var(--fg-muted);
+  max-width: 200px;
+}
+.dreport__unit {
+  display: block;
+}
+.dreport__car {
+  position: absolute;
+  right: -4%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 60%;
+  max-width: 430px;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+}
+.dreport__compare {
+  padding: 4px 28px 24px;
+}
+.dreport__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dreport__barrow {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+.dreport__barlabel {
   font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-muted);
 }
-.timeline__legend {
+.dreport__bartrack {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--elevation-inset);
+  overflow: hidden;
+}
+.dreport__barfill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--fg-dim);
+}
+.dreport__barfill--current {
+  background: var(--accent-bright);
+}
+.dreport__barvalue {
+  min-width: 38px;
+  text-align: right;
+  font-size: var(--ld-s-typography-caption1-font-size);
+  font-weight: 300;
+  color: var(--fg-strong);
+}
+.dreport__delta {
+  margin: 16px 0 0;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg);
+}
+.dreport__stats {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.dreport__stat {
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+}
+.dreport__stat:last-child {
+  border-bottom: none;
+}
+.dreport__statmain {
   display: flex;
-  gap: var(--space-5);
-  font-size: var(--ld-s-typography-label2-font-size);
-  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
-  text-transform: uppercase;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.dreport__statlabel {
+  margin: 0;
+  font-size: var(--ld-s-typography-caption1-font-size);
+  font-weight: 300;
+  color: var(--fg-strong);
+}
+.dreport__statvalue {
+  margin: 0;
+  font-family: var(--ld-s-typography-heading1-font-family);
+  font-weight: 300;
+  font-size: var(--ld-s-typography-heading4-font-size);
+  color: var(--fg-strong);
+  white-space: nowrap;
+}
+.dreport__statunit {
+  font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-muted);
 }
-.timeline__legenditem {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.dreport__statnote {
+  margin: 5px 0 0;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
 }
-.timeline__legenddot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: var(--fg);
-}
-.timeline__legenddot--up {
-  background: var(--ld-color-lexus-clay-400);
+@media (max-width: 560px) {
+  .dreport__metric {
+    font-size: 60px;
+  }
+  .dreport__car {
+    width: 56%;
+    opacity: 0.5;
+  }
 }
 
 @media (max-width: 720px) {
@@ -2599,17 +2876,16 @@
     flex: 0 0 auto;
     white-space: nowrap;
   }
-  .timeline__rail {
-    margin-inline: 0;
+}
+/* On phones the "Encore Platinum" wordmark just steals room from the scrolling
+ * tab strip and leaves a confusing half-clipped tab beside it. Hide it and let
+ * the tabs own the full width — the tier is still surfaced on the hero/profile. */
+@media (max-width: 560px) {
+  .secnav__logo {
+    display: none;
   }
-  /* keep the always-open upcoming tooltip fully inside the card on mobile */
-  .timeline__point--up .timeline__card {
-    left: auto;
-    right: 0;
-    transform: none;
-    text-align: left;
-    min-width: 0;
-    max-width: min(220px, 62vw);
+  .secnav__inner {
+    gap: 0;
   }
 }
 
@@ -2668,10 +2944,21 @@
 
 /* Accordion (vehicle) */
 .vaccord--static {
-  padding: var(--space-6) var(--space-7);
+  /* Match the default .card padding so these cards align with the timeline /
+     maintenance cards stacked alongside them. */
+  padding: 28px 28px 30px;
 }
 .vaccord--static .vaccord__body {
   padding: 0;
+}
+/* First item sits directly under the title (no divider line); dividers fall
+   between items only, and the last item closes flush to the card padding. */
+.vaccord--static .vaccord__item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.vaccord--static .vaccord__item:last-child {
+  padding-bottom: 0;
 }
 .vaccord__toolbar {
   display: flex;
@@ -2860,18 +3147,27 @@
 /* ---------- Responsive ---------- */
 @media (max-width: 1080px) {
   .dash {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr) — not a bare 1fr — so an unshrinkable descendant (e.g. the
+     * vehicle carousel in the sidebar) can't stretch the single column past the
+     * container and trigger page-wide horizontal scroll. */
+    grid-template-columns: minmax(0, 1fr);
   }
   /* Single-column flow: keep the sidebar stacked (vehicle panel → today →
    * fuel) rather than a row, so the tall vehicle card and the short today
    * module don't sit side-by-side and leave a large empty void. */
   .dash__side {
     position: static;
+    min-width: 0;
   }
 }
 @media (max-width: 860px) {
   .shell {
     padding-inline: var(--grid-pad-mobile);
+  }
+  /* Phones get a shorter hero; the cover-fill + crop bias is inherited from the
+     base .hero__bg rule. */
+  .hero {
+    height: var(--lx-hero-height, 64vh);
   }
   .benefits__grid,
   .offers__grid {
@@ -2885,9 +3181,6 @@
   }
   .topnav__inner {
     gap: var(--space-3);
-  }
-  .topnav__book {
-    display: none;
   }
   .hero__title {
     font-size: var(--ld-s-typography-heading1-font-size);
@@ -3196,4 +3489,199 @@
 .profile__pointsval {
   font-weight: var(--ld-s-typography-heading1-font-weight);
   letter-spacing: 0;
+}
+
+/* ---------- Wishlist side-rail panel (dashboard, limited account) ---------- */
+.wishpanel__count {
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.wishpanel__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.wishpanel__emptytext {
+  margin: 0;
+  font-size: var(--ld-s-typography-body1-font-size);
+  color: var(--fg-muted);
+}
+.wishpanel__view {
+  width: 100%;
+}
+.wmini {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.wmini__media {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: linear-gradient(160deg, var(--surface-raised), var(--elevation-inset));
+}
+.wmini__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wmini__body {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 18px;
+}
+.wmini__model {
+  margin: 0 0 2px;
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+.wmini__name {
+  margin: 0;
+  font-size: var(--ld-s-typography-caption1-font-size);
+  font-weight: 300;
+  color: var(--fg-strong);
+}
+.wmini__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.wmini__colours {
+  display: inline-flex;
+  gap: 6px;
+}
+.wmini__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+}
+.wmini__price {
+  font-family: var(--ld-s-typography-heading1-font-family);
+  font-weight: 300;
+  font-size: var(--ld-s-typography-subtitle1-font-size);
+  color: var(--fg-strong);
+}
+
+/* ---------- Wishlist cards (limited account garage) ---------- */
+/* Cap card width so a single saved build doesn't stretch full-bleed; cards
+   pack left and wrap as more are added. */
+.garage__grid--wish {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 380px));
+  justify-content: start;
+}
+.wcard {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.wcard__media {
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: linear-gradient(160deg, var(--surface-raised), var(--elevation-inset));
+}
+.wcard__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.wcard__body {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+}
+.wcard__model {
+  margin: 0 0 2px;
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+.wcard__name {
+  margin: 0;
+  font-size: var(--ld-s-typography-subtitle1-font-size);
+  font-weight: 300;
+  color: var(--fg-strong);
+}
+.wcard__type {
+  margin: 2px 0 var(--space-4);
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
+}
+.wcard__meta {
+  margin: 0;
+  display: flex;
+  gap: var(--space-7);
+}
+.wcard__meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wcard__meta dt {
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+.wcard__meta dd {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg);
+}
+.wcard__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+}
+.wcard__enh {
+  margin: var(--space-3) 0 0;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
+}
+.wcard__foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.wcard__price {
+  font-family: var(--ld-s-typography-heading1-font-family);
+  font-weight: 300;
+  font-size: var(--ld-s-typography-heading5-font-size);
+  color: var(--fg-strong);
+}
+.wcard__remove {
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
+  transition: color var(--dur) var(--ease);
+}
+.wcard__remove:hover {
+  color: var(--fg);
+}
+.wcard__cta {
+  margin-top: var(--space-4);
 }

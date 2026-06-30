@@ -28,6 +28,8 @@ function rowValue(rows: { label: string; value: string }[], match: string) {
   return r ? r.value : "";
 }
 
+const EMAIL_RE = /.+@.+\..+/;
+
 export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
   const { close, personal, setPersonal } = useFlyout();
   const { toast } = useToast();
@@ -42,9 +44,30 @@ export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
     currentName.split(" ").slice(1).join(" ")
   );
   const [address, setAddress] = useState(rowValue(personal, "address"));
+  const currentEmail = rowValue(personal, "email");
   const [newEmail, setNewEmail] = useState("");
+  const [confirmEmail, setConfirmEmail] = useState("");
   const [newPhone, setNewPhone] = useState("");
   const [code, setCode] = useState("");
+
+  /* ---------- email step validation ---------- */
+  const emailValid = EMAIL_RE.test(newEmail.trim());
+  const emailIsNew =
+    newEmail.trim().toLowerCase() !== currentEmail.trim().toLowerCase();
+  const emailsMatch =
+    confirmEmail.length === 0 ||
+    confirmEmail.trim().toLowerCase() === newEmail.trim().toLowerCase();
+  const canSubmitEmail =
+    emailValid && emailIsNew && confirmEmail.length > 0 && emailsMatch;
+
+  /** Send the one-time code to the new address and advance to verify. */
+  const sendEmailCode = () => {
+    setCode("");
+    setStep("email-code");
+    toast("Verification code sent", {
+      description: `We've sent a one-time code to ${newEmail.trim()}.`,
+    });
+  };
 
   /** Patch personal rows by label and persist. */
   const patch = (updates: Record<string, string>) =>
@@ -68,9 +91,9 @@ export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
         description: "Your name and address have been saved.",
       });
     } else if (kind === "email") {
-      patch({ email: newEmail });
+      patch({ email: newEmail.trim() });
       toast("Email address updated", {
-        description: "Your new email address has been saved.",
+        description: `Your email address is now ${newEmail.trim()}.`,
       });
     } else {
       patch({ mobile: newPhone });
@@ -100,7 +123,7 @@ export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
       },
       email: {
         title: "Email address updated",
-        desc: "We've updated the email address on your account.",
+        desc: `Your sign-in email is now ${newEmail.trim()}. Use it next time you sign in to My Lexus.`,
       },
       phone: {
         title: "Mobile number updated",
@@ -149,10 +172,13 @@ export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
       <div className="flyout__actions">
         <button
           className="btn btn--primary"
-          disabled={!/.+@.+\..+/.test(newEmail)}
-          onClick={() => setStep("email-code")}
+          disabled={!canSubmitEmail}
+          onClick={sendEmailCode}
         >
           Continue
+        </button>
+        <button className="btn btn--ghost" onClick={close}>
+          Cancel
         </button>
       </div>
     );
@@ -191,12 +217,12 @@ export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
     ],
     email: [
       "Update email address",
-      "Enter the new email address you'd like to use.",
+      "Enter the new email address you'd like to use. We'll send a one-time code there to confirm it's yours.",
     ],
     phone: ["Update phone number", "Enter your new mobile number."],
     "email-code": [
-      "We emailed you a code",
-      `Enter the code we sent to ${newEmail}. The code expires in 5 minutes.`,
+      "Verify your new email address",
+      `To confirm it's yours, enter the one-time code we sent to ${newEmail.trim()}. This code expires in 5 minutes.`,
     ],
     "phone-code": [
       "We texted you a code",
@@ -244,16 +270,43 @@ export function EditPersonalDetailsFlyout({ open }: { open: boolean }) {
         </>
       )}
 
-      {/* STEP — new email */}
+      {/* STEP — new email + confirm */}
       {step === "email" && (
-        <TextField
-          label="New email address"
-          type="email"
-          value={newEmail}
-          onChange={setNewEmail}
-          placeholder="you@example.com"
-          autoFocus
-        />
+        <>
+          {currentEmail && (
+            <div className="field">
+              <span className="field__label">Current email address</span>
+              <div className="field__static">{currentEmail}</div>
+            </div>
+          )}
+          <TextField
+            label="New email address"
+            type="email"
+            value={newEmail}
+            onChange={setNewEmail}
+            placeholder="you@example.com"
+            autoComplete="email"
+            inputMode="email"
+            autoFocus
+            error={
+              newEmail.length > 0 && !emailValid
+                ? "Enter a valid email address."
+                : newEmail.length > 0 && !emailIsNew
+                ? "This is already your email address."
+                : undefined
+            }
+          />
+          <TextField
+            label="Confirm new email address"
+            type="email"
+            value={confirmEmail}
+            onChange={setConfirmEmail}
+            placeholder="you@example.com"
+            autoComplete="email"
+            inputMode="email"
+            error={!emailsMatch ? "Email addresses don't match." : undefined}
+          />
+        </>
       )}
 
       {/* STEP — new phone */}

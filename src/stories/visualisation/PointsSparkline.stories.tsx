@@ -47,15 +47,47 @@ export const Default: Story = {
   render: () => (
     <div
       style={{
-        width: 360,
-        padding: 16,
+        width: "100%",
+        maxWidth: 360,
+        margin: "0 auto",
+        padding: 24,
         background: "var(--surface)",
         border: "1px solid var(--border)",
-        borderRadius: "var(--radius-md)",
-        color: "var(--ld-color-lexus-clay-400)",
+        borderRadius: "var(--radius-lg)",
       }}
     >
-      <PointsSparkline />
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          marginBottom: 16,
+        }}
+      >
+        <span
+          style={{
+            fontSize: "var(--ld-s-typography-label1-font-size)",
+            letterSpacing: "var(--ld-s-typography-label1-letter-spacing)",
+            textTransform: "uppercase",
+            color: "var(--fg-muted)",
+          }}
+        >
+          Encore points
+        </span>
+        <span
+          style={{
+            fontSize: "1.9rem",
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
+            color: "var(--fg-strong)",
+          }}
+        >
+          2,580
+        </span>
+      </div>
+      <div style={{ color: "var(--ld-color-lexus-clay-400)" }}>
+        <PointsSparkline />
+      </div>
     </div>
   ),
 };
@@ -65,7 +97,9 @@ export const ShorterSeries: Story = {
   render: () => (
     <div
       style={{
-        width: 360,
+        width: "100%",
+        maxWidth: 360,
+        margin: "0 auto",
         padding: 16,
         background: "var(--surface)",
         border: "1px solid var(--border)",

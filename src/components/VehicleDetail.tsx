@@ -5,23 +5,26 @@ import { useFlyout } from "../flyout/FlyoutProvider";
 import { DataTable, type TableRow } from "./Table";
 import { relativeFromNow } from "../lib/relativeTime";
 import { ServiceTimeline } from "./ServiceTimeline";
+import { DrivingReport } from "./DrivingReport";
 
-type Tab = "overview" | "service" | "connected" | "warranty";
+type Tab = "overview" | "report" | "service" | "warranty";
 const TABS: { value: Tab; label: string }[] = [
   { value: "overview", label: "Overview" },
+  { value: "report", label: "Your driving report" },
   { value: "service", label: "Service" },
-  { value: "connected", label: "Connected" },
   { value: "warranty", label: "Warranty" },
 ];
 
 export function VehicleDetail({
   vehicle,
   onBack,
+  initialTab = "overview",
 }: {
   vehicle: Vehicle;
   onBack: () => void;
+  initialTab?: Tab;
 }) {
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const { open: openFlyout, regoOverrides } = useFlyout();
   const rego = regoOverrides[vehicle.id] ?? vehicle.rego;
@@ -95,14 +98,13 @@ export function VehicleDetail({
   return (
     <div className="vdetail">
       <header className="pagehead pagehead--flush vdetail__head">
-        <div className="shell">
-          <button className="crumb" onClick={onBack}>
-            <ChevronLeft width={15} height={15} /> Your vehicles
-          </button>
-        </div>
-
-        {/* Hero */}
+        {/* Hero — fills the full header; the crumb sits at its top. */}
         <section className="vhero">
+          <div className="shell">
+            <button className="crumb" onClick={onBack}>
+              <ChevronLeft width={15} height={15} /> Your vehicles
+            </button>
+          </div>
           <div className="shell vhero__inner">
             <div className="vhero__media">
               <img src={vehicle.image} alt={vehicle.name} />
@@ -121,9 +123,6 @@ export function VehicleDetail({
                     <Check width={12} height={12} /> Encore verified
                   </span>
                 )}
-                <span className={`chip${vehicle.connected ? " chip--ok" : ""}`}>
-                  {vehicle.connected ? "Connected" : "Not connected"}
-                </span>
               </div>
               <button
                 className="btn btn--primary vhero__cta"
@@ -177,6 +176,8 @@ export function VehicleDetail({
               <DataTable rows={summaryRows} />
             </section>
           )}
+
+          {tab === "report" && <DrivingReport vehicle={vehicle} />}
 
           {tab === "service" && (
             <>
@@ -241,28 +242,6 @@ export function VehicleDetail({
                 </section>
               )}
             </>
-          )}
-
-          {tab === "connected" && (
-            <section className="card">
-              <h2 className="card__title">Connected services</h2>
-              <p className="vpanel__lede">
-                {vehicle.connected
-                  ? `${vehicle.shortName} is paired. Remote status, location and live vehicle health are available in the Lexus app.`
-                  : `Pair ${vehicle.shortName} with the Lexus app to unlock remote control, find-my-Lexus, live vehicle health and safety services.`}
-              </p>
-              <div className="vpanel__cta">
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={() =>
-                    openFlyout("connect", { vehicleName: label })
-                  }
-                >
-                  {vehicle.connected ? "Manage pairing" : "Pair vehicle"}
-                </button>
-              </div>
-            </section>
           )}
 
           {tab === "warranty" && sectionByKey("warranty") && (

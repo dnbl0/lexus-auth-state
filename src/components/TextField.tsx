@@ -1,4 +1,4 @@
-import { useState, type InputHTMLAttributes } from "react";
+import { useId, useState, type InputHTMLAttributes } from "react";
 import { Eye, EyeOff } from "./icons";
 
 type Props = {
@@ -27,6 +27,8 @@ export function TextField({
   const [reveal, setReveal] = useState(false);
   const isPassword = type === "password";
   const inputType = isPassword && reveal ? "text" : type;
+  const describedById = useId();
+  const hasMessage = !!error || !!helper;
 
   return (
     <label className={`field tfield${error ? " is-error" : ""}`}>
@@ -42,6 +44,7 @@ export function TextField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-invalid={!!error}
+          aria-describedby={hasMessage ? describedById : undefined}
         />
         {isPassword && (
           <button
@@ -55,9 +58,13 @@ export function TextField({
         )}
       </span>
       {error ? (
-        <span className="tfield__error">{error}</span>
+        <span id={describedById} className="tfield__error" role="alert">
+          {error}
+        </span>
       ) : helper ? (
-        <span className="tfield__helper">{helper}</span>
+        <span id={describedById} className="tfield__helper">
+          {helper}
+        </span>
       ) : null}
     </label>
   );

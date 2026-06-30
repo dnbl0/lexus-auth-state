@@ -236,24 +236,6 @@ export function deriveInsights(ctx: UserContext): Insight[] {
     });
   }
 
-  // A vehicle not yet on Connected Services.
-  const unconnected = ctx.vehicles.find((v) => !v.connected && !v.pending);
-  if (unconnected) {
-    out.push({
-      id: "connect-vehicle",
-      severity: "info",
-      icon: "car",
-      title: `Connect your ${unconnected.shortName}`,
-      detail:
-        "Unlock remote status, location and over-the-air updates in a couple of taps.",
-      suggest: {
-        toolId: "connect-vehicle",
-        args: { vehicleId: unconnected.id },
-        label: "Connect now",
-      },
-    });
-  }
-
   // Unread notifications.
   if (ctx.unreadCount > 0) {
     out.push({

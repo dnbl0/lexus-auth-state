@@ -22,7 +22,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
           <Calendar width={16} height={16} />
         </span>
         <div className="agent-card__body">
-          <p className="agent-card__title">{card.title}</p>
+          <h4 className="agent-card__title">{card.title}</h4>
           <p className="agent-card__meta">{card.detail}</p>
           <p className="agent-card__when">{card.when}</p>
         </div>
@@ -42,9 +42,9 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
   if (card.kind === "vehicle") {
     return (
       <div className="agent-card">
-        <p className="agent-card__title">
+        <h4 className="agent-card__title">
           <Car width={15} height={15} /> {card.name}
-        </p>
+        </h4>
         <dl className="agent-card__rows">
           {card.rows.map((r) => (
             <div key={r.label} className="agent-card__row">
@@ -60,7 +60,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
   if (card.kind === "details") {
     return (
       <div className="agent-card">
-        <p className="agent-card__title">{card.title}</p>
+        <h4 className="agent-card__title">{card.title}</h4>
         <dl className="agent-card__rows">
           {card.rows.map((r) => (
             <div key={r.label} className="agent-card__row">
@@ -114,9 +114,9 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
   if (card.kind === "manual") {
     return (
       <div className="agent-card agent-card--manual">
-        <p className="agent-card__title">
+        <h4 className="agent-card__title">
           <BookOpen width={15} height={15} /> {card.title}
-        </p>
+        </h4>
         {card.section && <p className="agent-card__meta">{card.section}</p>}
         {card.body && <p className="agent-card__body">{card.body}</p>}
         {card.topics && card.topics.length > 0 && (
@@ -167,7 +167,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
         <Phone width={16} height={16} />
       </span>
       <div className="agent-card__body">
-        <p className="agent-card__title">{card.name}</p>
+        <h4 className="agent-card__title">{card.name}</h4>
         <p className="agent-card__meta">{card.note}</p>
         <a className="agent-card__call" href={`tel:+61${card.phone.replace(/\D/g, "").slice(1)}`}>
           Call {card.phone}

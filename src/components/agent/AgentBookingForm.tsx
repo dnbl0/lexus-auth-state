@@ -280,7 +280,7 @@ function ValetForm() {
 
   return (
     <div className="agent-bf">
-      <p className="agent-bf__head">Choose a valet location</p>
+      <h4 className="agent-bf__head">Choose a valet location</h4>
       <div className="agent-bf__body">
         {valetRegions.map((r) => (
           <div key={r.state} className="agent-bf__group">
@@ -333,7 +333,7 @@ function LoungeForm() {
 
   return (
     <div className="agent-bf">
-      <p className="agent-bf__head">Airport lounge e-certificate</p>
+      <h4 className="agent-bf__head">Airport lounge e-certificate</h4>
       <p className="agent-bf__note">
         Issues one DragonPass airport lounge visit, valid for 90 days from today.
         It'll appear in your upcoming list.

@@ -6,10 +6,10 @@ import { Hero } from "./components/Hero";
 import { BenefitCard } from "./components/BenefitCard";
 import { OffersCarousel } from "./components/OffersCarousel";
 import { VehiclePanel } from "./components/VehicleCard";
+import { WishlistPanel } from "./components/WishlistPanel";
 import { TodayModule } from "./components/TodayModule";
 import { ConciergeButton } from "./components/ConciergeButton";
 import { AgentPanel } from "./components/agent/AgentPanel";
-import { OnboardingBanner } from "./components/OnboardingBanner";
 import { CommandPalette } from "./components/CommandPalette";
 import { BenefitsPage } from "./components/BenefitsPage";
 import { ValetParking } from "./components/ValetParking";
@@ -31,12 +31,14 @@ import { type Section } from "./data/dashboard";
 
 function Dashboard({
   account,
+  limited = false,
   onAllBenefits,
   onOpenBenefit,
   onManageVehicle,
   onLinkVehicle,
 }: {
   account: (typeof accounts)[AccountId];
+  limited?: boolean;
   onAllBenefits: () => void;
   onOpenBenefit: (id: SubView) => void;
   onManageVehicle: (id: string) => void;
@@ -56,16 +58,19 @@ function Dashboard({
         })),
       }
     : undefined;
+  // Greeting (Encore/owner) hero CTAs.
+  const heroCtas = [
+    { label: "Manage my vehicles", onClick: onLinkVehicle },
+    { label: "View Encore benefits", onClick: onAllBenefits },
+  ];
   return (
     <>
       <Hero
         member={account.member}
         image={account.heroImage}
         marketing={heroMarketing}
+        ctas={heroCtas}
       />
-      <div className="shell">
-        <OnboardingBanner member={account.member} enabled={account.canRedeemEncore} />
-      </div>
       <div className="shell dash">
         <div className="dash__main">
           <section className="benefits">
@@ -116,11 +121,15 @@ function Dashboard({
         </div>
 
         <div className="dash__side">
-          <VehiclePanel
-            onManage={onManageVehicle}
-            vehicles={account.vehicles}
-            canBookService={account.canBookService}
-          />
+          {limited ? (
+            <WishlistPanel onView={onLinkVehicle} />
+          ) : (
+            <VehiclePanel
+              onManage={onManageVehicle}
+              vehicles={account.vehicles}
+              canBookService={account.canBookService}
+            />
+          )}
         </div>
       </div>
     </>
@@ -161,9 +170,12 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [routeKey]);
 
-  // Re-arm scroll-reveal whenever a route, the auth gate, or the loading
-  // skeleton swaps in fresh DOM to observe.
-  useScrollReveal(`${routeKey}|${authed ? 1 : 0}|${loading ? 1 : 0}`);
+  // Re-arm scroll-reveal whenever a route, the account (which swaps the whole
+  // dashboard's reveal targets), the auth gate, or the loading skeleton swaps
+  // in fresh DOM to observe.
+  useScrollReveal(
+    `${accountId}|${routeKey}|${authed ? 1 : 0}|${loading ? 1 : 0}`
+  );
 
   const handleLogin = () => {
     setAuthed(true);
@@ -238,6 +250,11 @@ export default function App() {
         member={account.member}
         switchLabel={account.switchLabel}
         canBookService={account.canBookService}
+        activeSection={section}
+        sectionLabels={
+          accountId === "guest" ? { "My Lexus": "Wishlist" } : undefined
+        }
+        onNavigateSection={goSection}
         onSignOut={() => setConfirmSignOut(true)}
         onSwitchAccount={switchAccount}
         onNavigateProfile={() => goSection("Profile")}
@@ -245,7 +262,11 @@ export default function App() {
         onNavigateBenefits={() => goSection("Encore")}
         onNavigateLounge={() => openBenefit("lounge")}
       />
-      <SectionNav active={section} onChange={goSection} />
+      <SectionNav
+        active={section}
+        onChange={goSection}
+        labels={accountId === "guest" ? { "My Lexus": "Wishlist" } : undefined}
+      />
       <main id="main" className="app__body" tabIndex={-1}>
         <div key={routeKey} className="app__sectionfade">
         {subview === "valet" ? (
@@ -263,6 +284,7 @@ export default function App() {
               onSelect={(v) => setVehicleId(v.id)}
               vehicles={account.vehicles}
               canAddVehicle={account.canAddVehicle}
+              wishlistMode={accountId === "guest"}
             />
           )
         ) : (
@@ -273,6 +295,7 @@ export default function App() {
               ) : (
                 <Dashboard
                   account={account}
+                  limited={accountId === "guest"}
                   onAllBenefits={() => setSection("Encore")}
                   onOpenBenefit={openBenefit}
                   onManageVehicle={(id) => openVehicle(id)}
@@ -343,6 +366,8 @@ export default function App() {
         benefits={account.encoreBenefits}
         canBookService={account.canBookService}
         canUseConcierge={account.canUseConcierge}
+        canAddVehicle={account.canAddVehicle}
+        canRedeemEncore={account.canRedeemEncore}
       />
       <ConciergeButton enabled={account.canUseConcierge} />
       {account.canUseConcierge && (
@@ -358,11 +383,11 @@ export default function App() {
           <span className="footer__reassurance">
             Experience Amazing — concierge available 24/7
           </span>
-          <span className="footer__links">
-            <span>Privacy</span>
-            <span>Terms</span>
-            <span>Contact</span>
-          </span>
+          <nav className="footer__links" aria-label="Footer">
+            <a href="#">Privacy</a>
+            <a href="#">Terms</a>
+            <a href="#">Contact</a>
+          </nav>
         </div>
       </footer>
     </div>

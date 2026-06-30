@@ -10,7 +10,6 @@ body,
 
 .sb-frame {
   padding: 8px;
-  min-height: 100%;
 }
 
 /* Foundation tile primitives used across foundation stories. */

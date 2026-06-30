@@ -9,8 +9,10 @@ import {
   Logout,
   Menu,
   X,
+  Search,
 } from "./icons";
 import { notifications as initialNotifications } from "../data/notifications";
+import { navTabs, type Section } from "../data/dashboard";
 import { useFlyout } from "../flyout/FlyoutProvider";
 
 const primaryLinks = ["Models", "Buy", "Own", "Discover"];
@@ -19,6 +21,9 @@ export function TopNav({
   member,
   switchLabel,
   canBookService = true,
+  activeSection,
+  sectionLabels,
+  onNavigateSection,
   onSignOut,
   onSwitchAccount,
   onNavigateProfile,
@@ -36,6 +41,12 @@ export function TopNav({
   };
   switchLabel: string;
   canBookService?: boolean;
+  /** Active account section — highlights the matching item in the mobile menu. */
+  activeSection?: Section;
+  /** Per-account label overrides for the section items (e.g. My Lexus → Wishlist). */
+  sectionLabels?: Partial<Record<Section, string>>;
+  /** Navigate to an account section (mirrors the secondary SectionNav). */
+  onNavigateSection?: (s: Section) => void;
   onSignOut?: () => void;
   onSwitchAccount?: () => void;
   onNavigateProfile?: () => void;
@@ -96,7 +107,7 @@ export function TopNav({
   const fullName = `${member.firstName} ${member.lastName}`;
 
   return (
-    <header className="topnav">
+    <header className={`topnav${bellOpen ? " is-overlay" : ""}`}>
       <div className="shell topnav__inner">
         <button
           type="button"
@@ -206,16 +217,8 @@ export function TopNav({
               document.dispatchEvent(evt);
             }}
           >
+            <Search width={16} height={16} />
             Search
-            <kbd>⌘K</kbd>
-          </button>
-          <button
-            type="button"
-            className="btn btn--pill topnav__book"
-            disabled={!canBookService}
-            onClick={() => canBookService && openFlyout("book-service")}
-          >
-            {canBookService ? "Quick Book" : "Booking unavailable"}
           </button>
 
           <div className="account" ref={ref}>
@@ -233,7 +236,7 @@ export function TopNav({
             </button>
 
             {open && (
-              <div className="account__menu" role="menu">
+              <div className="account__menu">
                 <div className="account__head">
                   <span className="avatar avatar--lg">{initials}</span>
                   <div>
@@ -297,10 +300,17 @@ export function TopNav({
         </div>
       </div>
 
+      {bellOpen && (
+        <div
+          className="scrim notepop__scrim"
+          onClick={() => setBellOpen(false)}
+        />
+      )}
+
       {mobileOpen && (
         <div className="mobilenav" role="dialog" aria-modal="true" aria-label="Menu">
           <div
-            className="mobilenav__scrim"
+            className="scrim mobilenav__scrim"
             onClick={() => setMobileOpen(false)}
           />
           <aside className="mobilenav__panel">
@@ -315,7 +325,25 @@ export function TopNav({
                 <X />
               </button>
             </header>
-            <nav className="mobilenav__list" aria-label="Primary">
+            <nav className="mobilenav__list" aria-label="Account sections">
+              {navTabs.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  className={`mobilenav__item${
+                    t.value === activeSection ? " is-active" : ""
+                  }`}
+                  aria-current={t.value === activeSection ? "page" : undefined}
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onNavigateSection?.(t.value);
+                  }}
+                >
+                  {sectionLabels?.[t.value] ?? t.label}
+                </button>
+              ))}
+            </nav>
+            <nav className="mobilenav__list mobilenav__list--secondary" aria-label="Lexus">
               {primaryLinks.map((l) => (
                 <a
                   key={l}
@@ -328,16 +356,6 @@ export function TopNav({
               ))}
             </nav>
             <div className="mobilenav__footer">
-              <button
-                type="button"
-                className="btn btn--ghost mobilenav__cta"
-                onClick={() => {
-                  setMobileOpen(false);
-                  openFlyout("concierge");
-                }}
-              >
-                Concierge
-              </button>
               <button
                 type="button"
                 className="btn btn--primary mobilenav__cta"

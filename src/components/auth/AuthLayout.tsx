@@ -9,7 +9,7 @@ const NAV_LINKS = ["Models", "Buy", "Own", "Discover"];
  */
 export function AuthLayout({
   children,
-  image = "/assets/auth-login.jpg",
+  image = "assets/auth-login.jpg",
   onClose,
 }: {
   children: ReactNode;

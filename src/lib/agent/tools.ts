@@ -114,10 +114,6 @@ const vehicleStatus: Tool = {
               ? `${v.nextServiceRelative ?? "upcoming"} · ${v.nextService}`
               : "Nothing due",
           },
-          {
-            label: "Connected",
-            value: v.connected ? "Yes" : "Not yet connected",
-          },
         ],
       },
     };

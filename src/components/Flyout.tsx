@@ -18,6 +18,7 @@ export function Flyout({
   description,
   footer,
   children,
+  wide = false,
 }: {
   open: boolean;
   title: string;
@@ -27,6 +28,8 @@ export function Flyout({
   description?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
+  /** Wider panel for richer flows (e.g. the Build & Price configurator). */
+  wide?: boolean;
 }) {
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
@@ -105,10 +108,10 @@ export function Flyout({
 
   return (
     <div className={`flyout-root${shown ? " is-open" : ""}`}>
-      <div className="flyout__scrim" onClick={onClose} />
+      <div className="scrim flyout__scrim" onClick={onClose} />
       <aside
         ref={panelRef}
-        className="flyout"
+        className={`flyout${wide ? " flyout--wide" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={heading ? headingId : undefined}

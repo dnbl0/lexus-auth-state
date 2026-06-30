@@ -1,17 +1,41 @@
-import { useEffect, useRef } from "react";
 import { timeBasedGreeting, timeBand } from "../data/dashboard";
+
+export interface HeroCta {
+  label: string;
+  onClick?: () => void;
+}
 
 export interface HeroMarketing {
   eyebrow: string;
   title: string;
   lead: string;
-  ctas: { label: string; onClick?: () => void }[];
+  ctas: HeroCta[];
+}
+
+/** Lexus-style hero CTA group — two buttons sharing the row (`Hero_heroButton`),
+ *  the first filled (primary), the rest outlined. */
+function HeroCtas({ ctas }: { ctas: HeroCta[] }) {
+  return (
+    <div className="hero__ctas">
+      {ctas.map((c, i) => (
+        <button
+          key={c.label}
+          type="button"
+          className={`btn ${i === 0 ? "btn--primary" : "btn--ghost"} hero__cta`}
+          onClick={c.onClick}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function Hero({
   member,
-  image = "/assets/hero.png",
+  image = "assets/hero.png",
   marketing,
+  ctas,
 }: {
   member: {
     firstName: string;
@@ -20,71 +44,36 @@ export function Hero({
   };
   image?: string;
   marketing?: HeroMarketing;
+  /** CTAs for the greeting (Encore/owner) hero — ignored in marketing mode,
+   *  which carries its own `marketing.ctas`. */
+  ctas?: HeroCta[];
 }) {
   const band = timeBand();
-  const bgRef = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    const reduced = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-    if (reduced) return;
-    let ticking = false;
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        if (bgRef.current) {
-          const y = Math.min(window.scrollY, 400);
-          bgRef.current.style.transform = `translate3d(0, ${y * 0.2}px, 0)`;
-        }
-        ticking = false;
-      });
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
 
   return (
     <section
       className={`hero hero--${band}${marketing ? " hero--marketing" : ""}`}
     >
-      <img ref={bgRef} className="hero__bg" src={image} alt="" />
+      <img className="hero__bg" src={image} alt="" />
       <div className="hero__scrim" />
       <div className="hero__wash" aria-hidden="true" />
       <div className="shell hero__content">
+        {/* Lexus senkei (inari) brand line. */}
+        <span className="hero__senkei" aria-hidden="true" />
         {marketing ? (
           <>
-            <p className="hero__eyebrow">
-              <span className="tick" /> {marketing.eyebrow}
-            </p>
+            <p className="hero__eyebrow">{marketing.eyebrow}</p>
             <h1 className="hero__title">{marketing.title}</h1>
             <p className="hero__lead">{marketing.lead}</p>
-            <div className="hero__ctas">
-              {marketing.ctas.map((c, i) => (
-                <button
-                  key={c.label}
-                  type="button"
-                  className={`btn ${
-                    i === 0 ? "btn--primary" : "btn--ghost"
-                  } hero__cta`}
-                  onClick={c.onClick}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <HeroCtas ctas={marketing.ctas} />
           </>
         ) : (
           <>
-            <p className="hero__eyebrow">
-              <span className="tick" /> {member.program} ·{" "}
-              <span className="tier-mark">{member.tier}</span> Member
-            </p>
             <h1 className="hero__title">
               {timeBasedGreeting()},<br />
               <span className="hero__name">{member.firstName}</span>
             </h1>
+            {ctas && ctas.length > 0 && <HeroCtas ctas={ctas} />}
           </>
         )}
       </div>

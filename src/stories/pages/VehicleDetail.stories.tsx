@@ -20,7 +20,7 @@ export default meta;
 type Story = StoryObj<typeof VehicleDetail>;
 
 export const NX450h: Story = {
-  name: "NX 450h+ (Encore + connected)",
+  name: "NX 450h+ (Encore)",
   render: () => {
     const v = vehicles.find((x) => x.id === "nx450h") ?? vehicles[0];
     return <VehicleDetail vehicle={v} onBack={() => {}} />;
@@ -28,7 +28,7 @@ export const NX450h: Story = {
 };
 
 export const UX300e: Story = {
-  name: "UX 300e (not connected)",
+  name: "UX 300e",
   render: () => {
     const v = vehicles.find((x) => x.id === "ux300e") ?? vehicles[0];
     return <VehicleDetail vehicle={v} onBack={() => {}} />;

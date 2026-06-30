@@ -4,7 +4,7 @@ export const lounge = {
   subtitle: "Get access to over 800 airport lounges",
   description:
     "Whether you are travelling for business or pleasure, the Lexus Encore Program enables you to enjoy over 800 airport lounges globally – select from the list of lounges found at DragonPass Airports. Redemptions are based on Encore membership eligibility and offer availability. Airport Lounge Access is also available for purchase.",
-  image: "/assets/benefit-lounge.png",
+  image: "assets/benefit-lounge.png",
   feature: {
     title: "Lexus Encore Airport Lounge Access",
     body: "You can explore all of the lounges at DragonPass Airports and redeem your passes by logging into the Lexus Encore App.",

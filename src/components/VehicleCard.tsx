@@ -16,7 +16,6 @@ export function VehicleCard({
   ctaLabel = "Manage vehicle",
   onClick,
   badge,
-  showStatus = false,
   extraMeta,
   footerExtra,
   pending = false,
@@ -26,7 +25,6 @@ export function VehicleCard({
   ctaLabel?: string;
   onClick?: () => void;
   badge?: { label: string; pending?: boolean };
-  showStatus?: boolean;
   extraMeta?: { label: string; value: string }[];
   footerExtra?: ReactNode;
   pending?: boolean;
@@ -66,11 +64,6 @@ export function VehicleCard({
             {v.encore && (
               <span className="vcard__verified">
                 <Check width={13} height={13} /> Verified
-              </span>
-            )}
-            {showStatus && (
-              <span className={`chip${v.connected ? " chip--ok" : ""}`}>
-                {v.connected ? "Connected" : "Not connected"}
               </span>
             )}
           </span>

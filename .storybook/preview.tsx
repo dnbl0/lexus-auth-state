@@ -1,10 +1,16 @@
 import type { Preview, Decorator } from "@storybook/react";
 import { withThemeByDataAttribute } from "@storybook/addon-themes";
 import { FlyoutProvider } from "../src/flyout/FlyoutProvider";
+// Mirror the app's full stylesheet set (src/main.tsx) so components render with
+// the same CSS in isolation. Missing carousel.css previously left the carousel
+// viewport non-flex, so OffersCarousel / VehiclePanel cards stacked full-width.
 import "../src/styles/global.css";
 import "../src/styles/dashboard.css";
+import "../src/styles/carousel.css";
 import "../src/styles/flyout.css";
+import "../src/styles/agent.css";
 import "../src/styles/auth.css";
+import "../src/styles/toast.css";
 import "./preview.css";
 
 const withFlyoutProvider: Decorator = (Story) => (

@@ -225,7 +225,7 @@ const INTENTS: Intent[] = [
     test: /\b(connect|connected services?|remote|over.the.air|ota)\b/i,
     build: (ctx, message, memory) => {
       const v = resolveVehicleRef(message, ctx, {
-        prefer: ctx.vehicles.find((x) => !x.connected) ?? ctx.defaultVehicle,
+        prefer: ctx.defaultVehicle,
         memoryVehicleId: memory.vehicleId,
       });
       return {

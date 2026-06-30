@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronLeft, ChevronRight } from "./icons";
+import { ArrowRight, ChevronRight } from "./icons";
 import {
   lifestyleOffers,
   serviceExperience,
@@ -42,9 +42,9 @@ export function BenefitsPage({
     <div className={`benefitspage${theme === "light" ? " theme-light" : ""}`}>
       <header className="pagehead pagehead--bordered">
         <div className="shell">
-          <button className="crumb" onClick={onBack}>
-            <ChevronLeft width={15} height={15} /> Lexus Encore
-          </button>
+          <p className="eyebrow eyebrow--muted">
+            <span className="tick" /> Lexus Encore
+          </p>
           <div className="pagehead__titlerow">
             <h1 className="page-title">Encore Benefits</h1>
             <span className={`benefitspage__tier${theme === "light" ? " benefitspage__tier--light" : ""}`}>
@@ -104,8 +104,10 @@ export function BenefitsPage({
                       )}
                     </div>
                     <div className="bcard__body">
-                      <h3 className="bcard__title">{b.title}</h3>
-                      <p className="bcard__text">{b.body}</p>
+                      <div className="bcard__group">
+                        <h3 className="bcard__title">{b.title}</h3>
+                        <p className="bcard__text">{b.body}</p>
+                      </div>
                       <span className="link-arrow bcard__cta">
                         {!canRedeemEncore
                           ? "Join Encore"

@@ -1,4 +1,9 @@
-import { benefits, member, type Benefit } from "./dashboard";
+import {
+  benefits,
+  guestDashboardBenefits,
+  member,
+  type Benefit,
+} from "./dashboard";
 import { vehicles } from "./vehicles";
 import {
   profile,
@@ -89,7 +94,7 @@ export const accounts: Record<AccountId, AccountConfig> = {
     canAddVehicle: true,
     hasLexusVehicle: true,
     theme: "dark",
-    heroImage: "/assets/hero.png",
+    heroImage: "assets/hero.png",
     restrictionsCopy: "",
   },
   guest: {
@@ -126,7 +131,7 @@ export const accounts: Record<AccountId, AccountConfig> = {
       points: "0",
     },
     vehicles: [],
-    dashboardBenefits: benefits,
+    dashboardBenefits: guestDashboardBenefits,
     encoreBenefits: benefits,
     canBookService: false,
     canRedeemEncore: false,
@@ -135,7 +140,7 @@ export const accounts: Record<AccountId, AccountConfig> = {
     canAddVehicle: true,
     hasLexusVehicle: false,
     theme: "light",
-    heroImage: "/assets/benefit-on-demand.png",
+    heroImage: "assets/lc_encore_track_retouchedwheels_desktop.webp",
     heroMarketing: {
       eyebrow: "Experience Amazing",
       title: "Find the Lexus made for you",

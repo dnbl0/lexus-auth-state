@@ -45,7 +45,7 @@ const overview = (id: string): string =>
 const LOCAL_BROCHURES = new Set(["es", "lbx", "lm", "ls", "nx", "ux"]);
 const brochure = (id: string): string =>
   LOCAL_BROCHURES.has(id)
-    ? `/assets/eBrochures/${id}_ebrochure.pdf`
+    ? `assets/eBrochures/${id}_ebrochure.pdf`
     : `https://www.lexus.com.au/-/media/lexus/ebrochures/${id}_ebrochure.pdf`;
 
 /** The current Lexus Australia range (2026). */

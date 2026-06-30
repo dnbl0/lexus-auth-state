@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { ArrowRight, ChevronRight } from "./icons";
+import { ChevronRight } from "./icons";
 import type { Benefit } from "../data/dashboard";
 
 export function BenefitCard({
@@ -43,13 +43,9 @@ export function BenefitCard({
           <h3 className="bcard__title">{benefit.title}</h3>
           <p className="bcard__text">{benefit.body}</p>
         </div>
-        {interactive ? (
+        {interactive && (
           <span className="link-arrow bcard__cta">
             {ctaLabel} <ChevronRight width={16} height={16} />
-          </span>
-        ) : (
-          <span className="link-arrow bcard__cta" aria-hidden="true">
-            Learn more <ArrowRight width={16} height={16} />
           </span>
         )}
       </div>

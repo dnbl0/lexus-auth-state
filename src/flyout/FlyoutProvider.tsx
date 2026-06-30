@@ -33,6 +33,8 @@ import { LoanCarFlyout } from "./LoanCarFlyout";
 import { EncoreInfoFlyout } from "./EncoreInfoFlyout";
 import { UpcomingFlyout } from "./UpcomingFlyout";
 import { SettingsFlyout } from "./SettingsFlyout";
+import { BuildPriceFlyout } from "./BuildPriceFlyout";
+import { seedWishlist, type WishlistVehicle } from "../data/configurator";
 
 export type FlyoutKind =
   | "book-service"
@@ -52,7 +54,8 @@ export type FlyoutKind =
   | "encore-info"
   | "concierge"
   | "upcoming"
-  | "settings";
+  | "settings"
+  | "build-price";
 
 interface Payload {
   vehicleName?: string;
@@ -90,6 +93,10 @@ interface FlyoutContextValue {
   bookings: Booking[];
   addBooking: (booking: Booking) => void;
   removeBooking: (id: string) => void;
+  // Wishlist — saved Build & Price configurations (limited account)
+  wishlist: WishlistVehicle[];
+  addToWishlist: (vehicle: WishlistVehicle) => void;
+  removeFromWishlist: (id: string) => void;
 }
 
 const FlyoutContext = createContext<FlyoutContextValue | null>(null);
@@ -116,7 +123,18 @@ export function FlyoutProvider({ children }: { children: ReactNode }) {
     "lexus.bookings",
     seedBookings
   );
+  const [wishlist, setWishlist] = usePersistedState<WishlistVehicle[]>(
+    // Bumped key so the demo seed applies even where an earlier empty wishlist
+    // was already persisted under the old key.
+    "lexus.wishlist.v2",
+    seedWishlist
+  );
   const timer = useRef<number | undefined>(undefined);
+
+  const addToWishlist = (vehicle: WishlistVehicle) =>
+    setWishlist((prev) => [...prev, vehicle]);
+  const removeFromWishlist = (id: string) =>
+    setWishlist((prev) => prev.filter((v) => v.id !== id));
 
   const addPendingVehicle = (vehicle: Vehicle) =>
     setPendingVehicles((prev) => [...prev, vehicle]);
@@ -170,6 +188,9 @@ export function FlyoutProvider({ children }: { children: ReactNode }) {
     bookings,
     addBooking,
     removeBooking,
+    wishlist,
+    addToWishlist,
+    removeFromWishlist,
   };
 
   return (
@@ -196,6 +217,7 @@ export function FlyoutProvider({ children }: { children: ReactNode }) {
           so it can reach app-level navigation. See AgentPanel. */}
       {kind === "upcoming" && <UpcomingFlyout open={openState} />}
       {kind === "settings" && <SettingsFlyout open={openState} />}
+      {kind === "build-price" && <BuildPriceFlyout open={openState} />}
     </FlyoutContext.Provider>
   );
 }

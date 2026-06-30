@@ -36,7 +36,7 @@ type Story = StoryObj<typeof VehiclePanel>;
 
 export const Default: Story = {
   render: () => (
-    <div style={{ width: 380 }}>
+    <div style={{ width: "100%", maxWidth: 380, margin: "0 auto" }}>
       <VehiclePanel onManage={() => {}} vehicles={accounts.owner.vehicles} />
     </div>
   ),
