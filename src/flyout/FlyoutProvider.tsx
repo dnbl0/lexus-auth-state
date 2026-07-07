@@ -8,6 +8,7 @@ import {
 import { defaultDealerId } from "../data/service";
 import type { Vehicle } from "../data/vehicles";
 import { seedBookings, type Booking } from "../data/bookings";
+import { auditAction } from "../lib/telemetry";
 import { usePersistedState } from "../lib/usePersistedState";
 import {
   personalDetails as initialPersonal,
@@ -32,6 +33,8 @@ import { DriveCareFlyout } from "./DriveCareFlyout";
 import { LoanCarFlyout } from "./LoanCarFlyout";
 import { EncoreInfoFlyout } from "./EncoreInfoFlyout";
 import { UpcomingFlyout } from "./UpcomingFlyout";
+import { EditBookingFlyout } from "./EditBookingFlyout";
+import { BookingDetailsFlyout } from "./BookingDetailsFlyout";
 import { SettingsFlyout } from "./SettingsFlyout";
 import { BuildPriceFlyout } from "./BuildPriceFlyout";
 import { seedWishlist, type WishlistVehicle } from "../data/configurator";
@@ -54,6 +57,8 @@ export type FlyoutKind =
   | "encore-info"
   | "concierge"
   | "upcoming"
+  | "edit-booking"
+  | "booking-details"
   | "settings"
   | "build-price";
 
@@ -63,6 +68,8 @@ interface Payload {
   rego?: string;
   smart?: boolean;
   preferredDealerId?: string;
+  /** Booking id for the edit / details flyouts. */
+  bookingId?: string;
   returnTo?: FlyoutKind;
 }
 
@@ -138,12 +145,41 @@ export function FlyoutProvider({ children }: { children: ReactNode }) {
 
   const addPendingVehicle = (vehicle: Vehicle) =>
     setPendingVehicles((prev) => [...prev, vehicle]);
-  const addBooking = (booking: Booking) =>
-    setBookings((prev) =>
-      [...prev.filter((b) => b.id !== booking.id), booking].sort(
-        (a, b) => a.at - b.at
-      )
-    );
+  const addBooking = (booking: Booking) => {
+    // Post an audit event (redact PII/ sensitive fields as needed). This is
+    // best-effort — telemetry must not break the booking flow.
+    void auditAction("addBooking", {
+      id: booking.id,
+      kind: booking.kind,
+      when: booking.when,
+      vehicleId: booking.vehicleId,
+    });
+
+    setBookings((prev) => {
+      // If an idempotencyKey is supplied, avoid creating duplicates for the
+      // same key. If a booking with the same id exists, replace it. Otherwise
+      // append and sort.
+      const existsById = prev.find((b) => b.id === booking.id);
+      const existsByKey = booking.idempotencyKey
+        ? prev.find((b) => b.idempotencyKey === booking.idempotencyKey)
+        : undefined;
+
+      if (existsById) {
+        return [...prev.filter((b) => b.id !== booking.id), booking].sort(
+          (a, b) => a.at - b.at
+        );
+      }
+
+      if (existsByKey) {
+        // Replace the existing entry that used the same idempotency key
+        return [...prev.filter((b) => b.idempotencyKey !== booking.idempotencyKey), booking].sort(
+          (a, b) => a.at - b.at
+        );
+      }
+
+      return [...prev, booking].sort((a, b) => a.at - b.at);
+    });
+  };
   const removeBooking = (id: string) =>
     setBookings((prev) => prev.filter((b) => b.id !== id));
 
@@ -216,6 +252,8 @@ export function FlyoutProvider({ children }: { children: ReactNode }) {
       {/* The "concierge" kind drives the Lexus Concierge panel, rendered by App
           so it can reach app-level navigation. See AgentPanel. */}
       {kind === "upcoming" && <UpcomingFlyout open={openState} />}
+      {kind === "edit-booking" && <EditBookingFlyout open={openState} />}
+      {kind === "booking-details" && <BookingDetailsFlyout open={openState} />}
       {kind === "settings" && <SettingsFlyout open={openState} />}
       {kind === "build-price" && <BuildPriceFlyout open={openState} />}
     </FlyoutContext.Provider>

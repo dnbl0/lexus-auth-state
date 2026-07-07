@@ -3,6 +3,14 @@ dist
 *.local
 .DS_Store
 
+# Local secrets — never commit a real GEMINI_API_KEY. Only .env.example is tracked.
+.env
+.env.*
+!.env.example
+
+# Dev-server telemetry/audit output — runtime logs, not source.
+dev-logs
+
 # Storybook build output. The deployed copy lives in folio/assets/storybook/
 # (served by the Pages workflow); this root build dir is redundant in git.
 storybook-static

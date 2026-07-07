@@ -62,12 +62,10 @@ function saveQuota(q: Quota): void {
   }
 }
 
-/**
- * Reserve a request slot if within the per-minute and per-day budget. Records
- * the request when allowed (call only when about to fire), so we can never go
- * over even if some requests fail. Returns false when a cap is reached.
- */
-function reserveQuotaSlot(): boolean {
+/** Peek whether a request is within the per-minute and per-day budget, without
+ * consuming a slot. The slot is only recorded on a *successful* round-trip (see
+ * `recordRequest`), so a flaky network can't burn the local daily budget. */
+function budgetAvailable(): boolean {
   const now = Date.now();
   const q = loadQuota();
   if (q.day !== todayKey()) {
@@ -76,14 +74,18 @@ function reserveQuotaSlot(): boolean {
     q.recent = [];
   }
   q.recent = q.recent.filter((t) => now - t < 60_000);
-  if (q.recent.length >= MAX_RPM || q.dayCount >= MAX_RPD) {
-    saveQuota(q);
-    return false;
-  }
+  saveQuota(q);
+  return q.recent.length < MAX_RPM && q.dayCount < MAX_RPD;
+}
+
+/** Record a request that actually completed against the client-side budget. */
+function recordRequest(): void {
+  const now = Date.now();
+  const q = loadQuota();
+  q.recent = q.recent.filter((t) => now - t < 60_000);
   q.recent.push(now);
   q.dayCount += 1;
   saveQuota(q);
-  return true;
 }
 
 export function geminiEnabled(): boolean {
@@ -159,27 +161,43 @@ interface GeminiPlan {
   followups: string[];
 }
 
-/** Turn the model's choice into a runnable AgentTurn using the real registry. */
-function toAgentTurn(out: GeminiPlan): AgentTurn {
+/**
+ * Turn the model's choice into a runnable AgentTurn using the real registry.
+ * The response schema is only a hint to the model, so every field it supplies
+ * is re-validated here against ground truth: tool ids must exist, `vehicleId`
+ * must be a real vehicle, `section` a known section, and `followups` strings.
+ */
+function toAgentTurn(out: GeminiPlan, ctx: UserContext): AgentTurn {
   const vehicleUsers = new Set(["vehicle-status", "book-service", "connect-vehicle"]);
+  const validVehicleId = ctx.vehicles.some((v) => v.id === out.vehicleId)
+    ? out.vehicleId
+    : undefined;
+  const validSection =
+    out.section && SECTIONS.includes(out.section) ? out.section : undefined;
   const steps = (out.toolIds ?? [])
     .filter((id) => getTool(id))
     .slice(0, 4)
     .map((id) => {
       const tool = getTool(id)!;
       const args: Record<string, unknown> = {};
-      if (out.vehicleId && vehicleUsers.has(id)) args.vehicleId = out.vehicleId;
-      if (id === "navigate" && out.section) args.section = out.section;
+      if (validVehicleId && vehicleUsers.has(id)) args.vehicleId = validVehicleId;
+      if (id === "navigate" && validSection) args.section = validSection;
       return stepFor(id, args, {
         confirm: tool.consequential
           ? `Go ahead and ${tool.label.toLowerCase()}?`
           : undefined,
       });
     });
+  // Cap the spoken line — it's attacker-influenceable (prompt injection) and
+  // purely cosmetic, so keep it short and never let it grow unbounded.
+  const say = (typeof out.say === "string" ? out.say.trim() : "").slice(0, 400);
+  const followups = Array.isArray(out.followups)
+    ? out.followups.filter((f): f is string => typeof f === "string").slice(0, 3)
+    : [];
   return {
-    say: out.say?.trim() || "Here to help.",
+    say: say || "Here to help.",
     steps,
-    followups: Array.isArray(out.followups) ? out.followups.slice(0, 3) : [],
+    followups,
   };
 }
 
@@ -194,8 +212,9 @@ export async function planWithGemini(
 ): Promise<AgentTurn | null> {
   if (!ENABLED) return null;
   // Client pre-check — fall back rather than make a doomed round-trip. The
-  // proxy enforces the authoritative shared cap regardless.
-  if (!reserveQuotaSlot()) {
+  // proxy enforces the authoritative shared cap regardless. The slot is only
+  // recorded once the call actually succeeds, so failures don't burn budget.
+  if (!budgetAvailable()) {
     console.info("[gemini] client budget reached — using local planner.");
     return null;
   }
@@ -231,6 +250,8 @@ export async function planWithGemini(
       console.warn(`[gemini] proxy ${res.status} — falling back to local planner.`);
       return null;
     }
+    // A real response landed — now record it against the client budget.
+    recordRequest();
     const data = await res.json();
     const text: string | undefined =
       data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -239,7 +260,7 @@ export async function planWithGemini(
     if (typeof parsed.say !== "string" || !Array.isArray(parsed.toolIds)) {
       return null;
     }
-    return toAgentTurn(parsed);
+    return toAgentTurn(parsed, ctx);
   } catch (err) {
     if ((err as Error).name !== "AbortError") {
       console.warn("[gemini] request failed — falling back to local planner.", err);

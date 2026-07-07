@@ -7,8 +7,9 @@
 // Upcoming identically — the member just never leaves the conversation.
 // ──────────────────────────────────────────────────────────────────────────
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFlyout } from "../../flyout/FlyoutProvider";
+import { useToast } from "../Toast";
 import {
   dealers,
   dealersByProximity,
@@ -19,7 +20,7 @@ import {
   defaultTransportId,
 } from "../../data/service";
 import { valetRegions } from "../../data/valet";
-import type { Booking } from "../../data/bookings";
+import { isoDay, type Booking } from "../../data/bookings";
 import { Radio } from "../Radio";
 import { DatePicker } from "../DatePicker";
 import { StepIndicator } from "../../flyout/StepIndicator";
@@ -45,18 +46,33 @@ function longDate(at: number) {
 export function AgentBookingForm({
   flow,
   vehicleName,
+  vehicleId,
 }: {
   flow: Flow;
   vehicleName?: string;
+  vehicleId?: string;
 }) {
-  if (flow === "service") return <ServiceForm vehicleName={vehicleName} />;
+  if (flow === "service")
+    return <ServiceForm vehicleName={vehicleName} vehicleId={vehicleId} />;
   if (flow === "valet") return <ValetForm />;
   return <LoungeForm />;
 }
 
-/** Inline confirmation shown once a booking is written. */
+/** Toast headline for a freshly made booking, by kind. */
+const TOAST_TITLE: Record<Booking["kind"], string> = {
+  service: "Service booked",
+  valet: "Valet reserved",
+  lounge: "Lounge pass issued",
+};
+
+/**
+ * Inline confirmation shown once a booking is written. "Done" closes the
+ * concierge panel and surfaces a toast — it must NOT pop open a flyout on top
+ * of the conversation. "View details" opens the booking's detail view.
+ */
 function Booked({ booking }: { booking: Booking }) {
-  const { open } = useFlyout();
+  const { close, open } = useFlyout();
+  const { toast } = useToast();
   return (
     <div className="agent-bf agent-bf--done">
       <Confirmation
@@ -69,7 +85,18 @@ function Booked({ booking }: { booking: Booking }) {
           </>
         }
         meta={booking.when}
-        onDone={() => open("upcoming", {})}
+        onDone={() => {
+          close();
+          toast(TOAST_TITLE[booking.kind], { description: booking.title });
+        }}
+        secondaryAction={{
+          label: "View details",
+          onClick: () =>
+            open("booking-details", {
+              bookingId: booking.id,
+              returnTo: "concierge",
+            }),
+        }}
       />
     </div>
   );
@@ -116,7 +143,21 @@ const SERVICE_STEPS = [
   "Confirm",
 ] as const;
 
-function ServiceForm({ vehicleName }: { vehicleName?: string }) {
+/** Parse an ISO yyyy-mm-dd into a finite timestamp, or NaN if malformed. */
+function parseIsoDay(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return NaN;
+  const t = new Date(y, m - 1, d).getTime();
+  return Number.isFinite(t) ? t : NaN;
+}
+
+function ServiceForm({
+  vehicleName,
+  vehicleId,
+}: {
+  vehicleName?: string;
+  vehicleId?: string;
+}) {
   const { addBooking, preferredDealerId } = useFlyout();
   const [idx, setIdx] = useState(0);
   const [typeId, setTypeId] = useState(defaultServiceTypeId);
@@ -125,28 +166,40 @@ function ServiceForm({ vehicleName }: { vehicleName?: string }) {
   const [time, setTime] = useState("");
   const [transportId, setTransportId] = useState(defaultTransportId);
   const [done, setDone] = useState<Booking | null>(null);
+  const submitted = useRef(false);
 
   const serviceType = serviceTypes.find((t) => t.id === typeId) ?? serviceTypes[0];
   const dealer = dealers.find((d) => d.id === dealerId) ?? dealers[0];
   const transport = transportOptions.find((o) => o.id === transportId);
   const vName = vehicleName ?? "your Lexus";
+  const dateValid = date !== "" && Number.isFinite(parseIsoDay(date));
 
   if (done) return <Booked booking={done} />;
 
   const isConfirm = idx === SERVICE_STEPS.length - 1;
   const canContinue =
-    idx === 2 ? !!date : idx === 3 ? !!time : true; // type/dealer/transport pre-set
+    idx === 2 ? dateValid : idx === 3 ? !!time : true; // type/dealer/transport pre-set
 
   const submit = () => {
-    const [y, m, d] = date.split("-").map(Number);
-    const at = y ? new Date(y, (m ?? 1) - 1, d ?? 1).getTime() : Date.now();
+    // Guard re-entrancy (double-click / rapid Enter) and never fall back to a
+    // silent "today" — the date step already blocks an invalid date.
+    if (submitted.current) return;
+    const at = parseIsoDay(date);
+    if (!Number.isFinite(at)) return;
+    submitted.current = true;
     const booking: Booking = {
-      id: `service-${dealer.id}-${date}-${time}`,
+      // Include the service type + slot so two different services at the same
+      // dealer/date/time don't collide onto one id.
+      id: `service-${typeId}-${dealer.id}-${date}-${time}`,
       kind: "service",
       title: `${serviceType.label} · ${dealer.name}`,
       detail: `${vName} · drop-off ${time}`,
       when: isoToDmy(date),
       at,
+      date,
+      time,
+      location: dealer.name,
+      vehicleId,
     };
     addBooking(booking);
     setDone(booking);
@@ -258,21 +311,28 @@ function ValetForm() {
   const { addBooking } = useFlyout();
   const [locId, setLocId] = useState("");
   const [done, setDone] = useState<Booking | null>(null);
+  const submitted = useRef(false);
   const selected =
     valetRegions.flatMap((r) => r.locations).find((l) => l.id === locId) ?? null;
 
   if (done) return <Booked booking={done} />;
 
   const submit = () => {
-    if (!selected) return;
-    const at = Date.now() + 2 * DAY;
+    if (!selected || submitted.current) return;
+    submitted.current = true;
+    const now = Date.now();
+    const at = now + 2 * DAY;
     const booking: Booking = {
-      id: `valet-${selected.id}`,
+      // Unique per reservation (location + creation time) so booking the same
+      // valet location twice doesn't silently overwrite the earlier trip.
+      id: `valet-${selected.id}-${now}`,
       kind: "valet",
       title: `Valet parking · ${selected.name}`,
       detail: `${selected.brand} · ${selected.address.split(",")[0]}`,
       when: longDate(at),
       at,
+      date: isoDay(at),
+      location: selected.name,
     };
     addBooking(booking);
     setDone(booking);
@@ -314,18 +374,23 @@ function ValetForm() {
 function LoungeForm() {
   const { addBooking } = useFlyout();
   const [done, setDone] = useState<Booking | null>(null);
+  const submitted = useRef(false);
 
   if (done) return <Booked booking={done} />;
 
   const submit = () => {
-    const at = Date.now() + 90 * DAY;
+    if (submitted.current) return; // guard double-click before the view swaps
+    submitted.current = true;
+    const now = Date.now();
+    const at = now + 90 * DAY;
     const booking: Booking = {
-      id: `lounge-${Date.now()}`,
+      id: `lounge-${now}`,
       kind: "lounge",
       title: "Airport Lounge e-certificate",
       detail: "DragonPass · valid for 90 days",
       when: longDate(at),
       at,
+      expiresAt: at,
     };
     addBooking(booking);
     setDone(booking);

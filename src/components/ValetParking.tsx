@@ -13,6 +13,7 @@ import {
   type ValetLocation,
 } from "../data/valet";
 
+import { isoDay } from "../data/bookings";
 import { WestfieldMark, ChadstoneMark } from "./partnerLogos";
 
 function PartnerLogo({ brand }: { brand: ValetLocation["brand"] }) {
@@ -73,6 +74,8 @@ export function ValetParking({ onBack }: { onBack: () => void }) {
         year: "numeric",
       }),
       at,
+      date: isoDay(at),
+      location: selected.name,
     });
     setJustBooked(true);
   };

@@ -46,9 +46,14 @@ export interface ToolContext {
 }
 
 /** Structured payloads the UI renders as rich cards beneath a tool's step. */
-export type ResultCard =
+export type ResultCardInner =
   | { kind: "booking"; title: string; detail: string; when: string; deepLink?: FlyoutKind }
-  | { kind: "booking-flow"; flow: "service" | "valet" | "lounge"; vehicleName?: string }
+  | {
+      kind: "booking-flow";
+      flow: "service" | "valet" | "lounge";
+      vehicleName?: string;
+      vehicleId?: string;
+    }
   | { kind: "vehicle"; name: string; rows: { label: string; value: string }[] }
   | { kind: "details"; title: string; rows: { label: string; value: string }[] }
   | { kind: "offers"; items: { id: string; brand: string; location: string; image: string }[] }
@@ -63,6 +68,9 @@ export type ResultCard =
       links: { label: string; url: string }[];
       topics?: string[];
     };
+
+/** All result cards may optionally carry a short provenance/source string. */
+export type ResultCard = ResultCardInner & { source?: string };
 
 export interface ToolResult {
   ok: boolean;
@@ -289,6 +297,7 @@ const ownersManual: Tool = {
           kind: "manual",
           title: `${name} · ${topic.label}`,
           section: `Owner's manual — ${topic.section}`,
+          source: "Owner's manual",
           links,
         },
       };
@@ -316,6 +325,7 @@ const ownersManual: Tool = {
               ? `Model overview — ${spec.label}`
               : `Lexus eBrochure — ${spec.label}`,
           links: ordered,
+          source: spec.source === "overview" ? "Model overview" : "eBrochure",
         },
       };
     }
@@ -338,6 +348,7 @@ const ownersManual: Tool = {
         body: "Download the eBrochure for specs and features, or ask me a how-to question and I'll answer it from the owner's manual here.",
         links,
         topics,
+        source: "eBrochure & Owner's manual",
       },
     };
   },
@@ -382,6 +393,7 @@ const bookService: Tool = {
         kind: "booking-flow",
         flow: "service",
         vehicleName: `${v.year} ${v.name}`,
+        vehicleId: v.id,
       },
     };
   },

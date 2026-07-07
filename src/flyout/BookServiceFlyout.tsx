@@ -150,6 +150,10 @@ export function BookServiceFlyout({ open }: { open: boolean }) {
               detail: `${vehicleName} · drop-off ${time}`,
               when: fmtDate(date),
               at,
+              date,
+              time,
+              location: dealer.name,
+              note: notes.trim() || undefined,
             });
             setStep("done");
           } else setStep(ORDER[idx + 1]);

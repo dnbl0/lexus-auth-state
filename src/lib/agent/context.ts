@@ -109,6 +109,29 @@ export interface UserContext {
 
 const DAY_MS = 86_400_000;
 
+const MONTHS = [
+  "january", "february", "march", "april", "may", "june",
+  "july", "august", "september", "october", "november", "december",
+];
+
+/**
+ * Whole years of Encore membership as of `now`, honouring the join *month* so
+ * tenure isn't overstated by up to a year (plain year-subtraction reads "7
+ * years" on 1 Jan for a member who joined that March). Parses the "March 2019"
+ * label, falling back to the year-only seed if the month can't be read.
+ */
+function yearsOfMembership(now: Date): number {
+  const [monthStr, yearStr] = encoreMembership.memberSince.toLowerCase().split(/\s+/);
+  const joinMonth = MONTHS.indexOf(monthStr);
+  const joinYear = Number(yearStr);
+  if (!Number.isFinite(joinYear) || joinMonth < 0) {
+    return Math.max(0, now.getFullYear() - member.memberSinceYear);
+  }
+  let years = now.getFullYear() - joinYear;
+  if (now.getMonth() < joinMonth) years -= 1;
+  return Math.max(0, years);
+}
+
 /** Pull the dealer name out of a `"12 Aug 2026 · Lexus of Brighton"` label. */
 function dealerFromServiceLabel(label: string | null): string | null {
   if (!label) return null;
@@ -142,17 +165,27 @@ export function buildUserContext(
   const preferredDealer =
     dealers.find((d) => d.id === live.preferredDealerId) ?? dealers[0];
 
+  // NOTE: notifications are still read from the static seed — the app has no
+  // live notifications-read state to thread through yet, so `unreadCount` won't
+  // change as the member reads them. Wire a notifications slice into LiveState
+  // to make this live.
   const unreadCount = notifications.filter((n) => n.unread).length;
 
-  // Soonest lounge certificate expiry, derived from live bookings.
-  const loungeBooking = live.bookings
+  // Soonest *unexpired* lounge certificate, by its real expiry (falling back to
+  // `at` for legacy certs). Lapsed certs are excluded so the "expiring soon"
+  // insight never urges the member to use a pass that's already gone.
+  const nowMs = now.getTime();
+  const loungeExpiry = live.bookings
     .filter((b) => b.kind === "lounge")
-    .sort((a, b) => a.at - b.at)[0];
-  const loungeCertExpiresInDays = loungeBooking
-    ? Math.max(0, Math.round((loungeBooking.at - now.getTime()) / DAY_MS))
-    : null;
+    .map((b) => b.expiresAt ?? b.at)
+    .filter((t) => t >= nowMs)
+    .sort((a, b) => a - b)[0];
+  const loungeCertExpiresInDays =
+    loungeExpiry !== undefined
+      ? Math.max(0, Math.round((loungeExpiry - nowMs) / DAY_MS))
+      : null;
 
-  const tenureYears = Math.max(0, now.getFullYear() - member.memberSinceYear);
+  const tenureYears = yearsOfMembership(now);
 
   const ctx: UserContext = {
     member: {
@@ -226,7 +259,10 @@ export function deriveInsights(ctx: UserContext): Insight[] {
       id: "lounge-expiry",
       severity: "attention",
       icon: "calendar",
-      title: `Lounge pass expires in ${d} day${d === 1 ? "" : "s"}`,
+      title:
+        d === 0
+          ? "Lounge pass expires today"
+          : `Lounge pass expires in ${d} day${d === 1 ? "" : "s"}`,
       detail:
         "Your DragonPass e-certificate is about to lapse — use it before it's gone.",
       suggest: {

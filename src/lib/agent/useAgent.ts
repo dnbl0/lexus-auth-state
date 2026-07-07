@@ -29,6 +29,7 @@ import {
   type RunStep,
 } from "./runtime";
 import { geminiEnabled, planWithGemini, type HistoryTurn } from "./gemini";
+import { logEvent } from "../telemetry";
 
 export type Msg =
   | { id: string; role: "user"; text: string; at: number }
@@ -70,23 +71,37 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
     null
   );
-  // Set true when the panel closes or the member hits Stop mid-run, so streams
-  // and the run loop stop touching state.
-  const cancelled = useRef(false);
+  // Monotonic run token. Each new turn bumps it; any in-flight code compares the
+  // token it captured at start against the current one, so a Stop or a fresh
+  // send cleanly invalidates an earlier turn without a shared boolean leaking
+  // cancellation across turns.
+  const runSeq = useRef(0);
+  const startRun = () => ++runSeq.current;
+  const isStale = (my: number) => runSeq.current !== my;
+  // Synchronous re-entrancy guard — set before any state commit so a double
+  // Enter / rapid chip tap can't launch two overlapping turns.
+  const inFlight = useRef(false);
+  // Live mirror of the transcript, read when building LLM history so it never
+  // lags a render behind the messages the member can already see.
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   // Short carry-over between messages (last offer + last vehicle touched).
   const memory = useRef<Memory>({});
 
-  // Heal a transcript restored from storage: drop a stuck streaming caret and
-  // any empty agent bubble left behind by an interrupted reload.
+  // On mount: (1) seed the module id counter past any persisted ids so new
+  // messages can't collide with restored ones (the counter resets to 0 on every
+  // reload); (2) heal a transcript restored from storage — drop a stuck
+  // streaming caret and any empty agent bubble left by an interrupted reload.
   useEffect(() => {
+    for (const m of messagesRef.current) {
+      const n = Number(/^m-(\d+)$/.exec(m.id)?.[1]);
+      if (Number.isFinite(n) && n > msgSeq) msgSeq = n;
+    }
     setMessages((prev) => {
-      if (!prev.some((m) => m.role === "agent" && (m.streaming || !m.text)))
-        return prev;
+      if (!prev.some((m) => m.role === "agent" && (m.streaming || !m.text))) return prev;
       return prev
         .filter((m) => !(m.role === "agent" && !m.text))
-        .map((m) =>
-          m.role === "agent" && m.streaming ? { ...m, streaming: false } : m
-        );
+        .map((m) => (m.role === "agent" && m.streaming ? { ...m, streaming: false } : m));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -127,10 +142,10 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
   const push = (m: Msg) => setMessages((prev) => [...prev, m]);
 
   // Typewriter — fills an agent message progressively.
-  const stream = async (id: string, full: string) => {
+  const stream = async (id: string, full: string, myRun: number) => {
     const step = full.length > 90 ? 9 : 16;
     for (let i = 1; i <= full.length; i += 2) {
-      if (cancelled.current) {
+      if (isStale(myRun)) {
         patch(id, { text: full, streaming: false });
         return;
       }
@@ -141,10 +156,15 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
   };
 
   const executeTurn = useCallback(
-    async (turn: AgentTurn) => {
-      cancelled.current = false;
+    async (turn: AgentTurn, myRun: number) => {
       setBusy(true);
       setFollowups([]);
+      // Telemetry is structural only — never the spoken prose (it embeds the
+      // member's name, vehicle, dealer and dates).
+      void logEvent("agent-turn-start", {
+        stepCount: turn.steps.length,
+        toolIds: turn.steps.map((s) => s.toolId),
+      });
       // Remember what this turn offered / touched for the next message.
       memory.current.offer = turn.offer;
       memory.current.lastToolIds = turn.steps.map((s) => s.toolId);
@@ -156,26 +176,34 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
 
       const sayId = mid();
       push({ id: sayId, role: "agent", text: "", streaming: true, at: Date.now() });
-      await stream(sayId, turn.say);
+      await stream(sayId, turn.say, myRun);
 
-      if (turn.steps.length && !cancelled.current) {
+      if (turn.steps.length && !isStale(myRun)) {
         const stepsId = mid();
         push({ id: stepsId, role: "steps", steps: [], at: Date.now() });
 
         const final = await runTurn(turn.steps, tctx, {
           onUpdate: (steps) => patch(stepsId, { steps }),
-          isCancelled: () => cancelled.current,
+          isCancelled: () => isStale(myRun),
+          // Guard the resolver so a Confirm click and a near-simultaneous Stop
+          // can't both settle the gate — first wins, the rest are no-ops.
           confirm: (step) =>
-            new Promise<boolean>((resolve) =>
-              setPendingConfirm({ step, resolve })
-            ).finally(() => setPendingConfirm(null)),
+            new Promise<boolean>((resolve) => {
+              let settled = false;
+              const once = (ok: boolean) => {
+                if (settled) return;
+                settled = true;
+                resolve(ok);
+              };
+              setPendingConfirm({ step, resolve: once });
+            }).finally(() => setPendingConfirm(null)),
         });
 
         // Closing line drawn from the last meaningful result.
         const last = [...final].reverse().find((s) => s.result?.summary);
         const ranAny = final.some((s) => s.status === "done");
         const skipped = final.length > 0 && final.every((s) => s.status === "skipped");
-        if (!cancelled.current && (last || skipped)) {
+        if (!isStale(myRun) && (last || skipped)) {
           const closeId = mid();
           push({ id: closeId, role: "agent", text: "", streaming: true, at: Date.now() });
           await stream(
@@ -184,17 +212,22 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
               ? "No problem — I've left that as is. Anything else?"
               : ranAny && last
                 ? last.result!.summary
-                : "Done."
+                : "Done.",
+            myRun
           );
         }
         // A completed consequential action clears the standing offer.
         if (ranAny) memory.current.offer = undefined;
       }
 
-      if (!cancelled.current) {
+      // Only the still-current run may release the busy/in-flight locks — a
+      // superseded turn must not clear the lock the new turn now owns.
+      if (!isStale(myRun)) {
         setFollowups(turn.followups);
+        setBusy(false);
+        inFlight.current = false;
       }
-      setBusy(false);
+      void logEvent("agent-turn-end", { stepCount: turn.steps.length });
     },
     [providers, snapshot, setMessages]
   );
@@ -202,15 +235,17 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
   const send = useCallback(
     (text: string) => {
       const clean = text.trim();
-      if (!clean || busy) return;
-      cancelled.current = false;
+      if (!clean || inFlight.current) return;
+      inFlight.current = true;
+      const myRun = startRun();
       push({ id: mid(), role: "user", text: clean, at: Date.now() });
 
       const ctx = snapshot();
       // Recent transcript for the LLM (prior turns; the new message is sent
-      // separately). Steps messages carry no prose, so they're skipped.
+      // separately). Read the live mirror so it reflects what the member sees.
+      // Steps messages carry no prose, so they're skipped.
       const history: HistoryTurn[] = [];
-      for (const m of messages.slice(-10)) {
+      for (const m of messagesRef.current.slice(-10)) {
         if (m.role === "user") history.push({ role: "user", text: m.text });
         else if (m.role === "agent" && m.text)
           history.push({ role: "model", text: m.text });
@@ -224,22 +259,23 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
         if (geminiEnabled()) {
           turn = await planWithGemini(clean, ctx, history.slice(-8));
         }
-        if (cancelled.current) {
-          setBusy(false);
-          return;
-        }
-        await executeTurn(turn ?? plan(clean, ctx, memory.current));
+        // Superseded by a Stop or a newer send — leave the locks to whoever
+        // owns the current run.
+        if (isStale(myRun)) return;
+        await executeTurn(turn ?? plan(clean, ctx, memory.current), myRun);
       })();
     },
-    [busy, executeTurn, snapshot, messages, setMessages]
+    [executeTurn, snapshot, setMessages]
   );
 
   // One-tap run of a specific tool (insight CTAs / suggestion chips).
   const runSuggestion = useCallback(
     (toolId: string, args: Record<string, unknown>, echo: string, confirm?: string) => {
-      if (busy) return;
+      if (inFlight.current) return;
       const tool = getTool(toolId);
       if (!tool) return;
+      inFlight.current = true;
+      const myRun = startRun();
       push({ id: mid(), role: "user", text: echo, at: Date.now() });
       const stepPlan: PlanStep = stepFor(toolId, args, {
         confirm:
@@ -248,13 +284,16 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
             ? `Go ahead and ${tool.label.toLowerCase()}?`
             : undefined),
       });
-      void executeTurn({
-        say: "On it.",
-        steps: [stepPlan],
-        followups: [],
-      });
+      void executeTurn(
+        {
+          say: "On it.",
+          steps: [stepPlan],
+          followups: [],
+        },
+        myRun
+      );
     },
-    [busy, executeTurn, setMessages]
+    [executeTurn, setMessages]
   );
 
   const runInsight = useCallback(
@@ -278,7 +317,8 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
 
   /** Interrupt the current turn — stop streaming, skip remaining steps. */
   const stop = useCallback(() => {
-    cancelled.current = true;
+    startRun(); // invalidate the in-flight run
+    inFlight.current = false;
     pendingConfirm?.resolve(false);
     setPendingConfirm(null);
     setMessages((prev) =>
@@ -290,18 +330,25 @@ export function useAgent({ onNavigate, onOpenVehicle, onOpenBenefit }: AgentNav)
   }, [pendingConfirm, setMessages]);
 
   const reset = useCallback(() => {
-    cancelled.current = true;
+    startRun();
+    inFlight.current = false;
     memory.current = {};
+    pendingConfirm?.resolve(false);
     setMessages([]);
     setFollowups([]);
     setPendingConfirm(null);
     setBusy(false);
-  }, [setMessages]);
+  }, [pendingConfirm, setMessages]);
 
+  // Panel closed mid-run: invalidate the run AND release a stuck confirm gate,
+  // otherwise the run loop hangs forever awaiting a resolution that never comes.
   const markClosed = useCallback(() => {
-    cancelled.current = true;
+    startRun();
+    inFlight.current = false;
+    pendingConfirm?.resolve(false);
+    setPendingConfirm(null);
     setBusy(false);
-  }, []);
+  }, [pendingConfirm]);
 
   return {
     messages,

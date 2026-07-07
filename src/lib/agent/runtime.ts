@@ -20,6 +20,7 @@ import { lifestyleOffers } from "../../data/benefits";
 import { findModelManual, matchBrochureTopic, matchTopic } from "../../data/manuals";
 import type { UserContext, VehicleView } from "./context";
 import { getTool, type ToolContext, type ToolResult } from "./tools";
+import { logEvent } from "../telemetry";
 
 // Distinctive name tokens of the curated travel/lifestyle picks (e.g. "raes",
 // "jackalope", "wategos"). Used to spot "tell me about <pick>" so it routes to
@@ -144,8 +145,14 @@ function resolveVehicleRef(
   const named = resolveNamedVehicle(message, ctx);
   if (named) return named;
 
-  // "the other / different / my second car" → flip away from memory/primary.
-  if (/\b(other|different|second|the one|that one)\b/.test(msg) && ctx.vehicles.length > 1) {
+  // "the other / different / second car" → flip away from memory/primary.
+  // Requires an adjacent car noun so ordinary words ("book my second service",
+  // "is the one due") don't silently retarget the vehicle.
+  if (
+    (/\b(?:other|different|second|next)\s+(?:car|vehicle|lexus|one)\b/.test(msg) ||
+      /\bthat (?:car|vehicle|lexus|one)\b/.test(msg)) &&
+    ctx.vehicles.length > 1
+  ) {
     const anchorId = opts.memoryVehicleId ?? ctx.defaultVehicle.id;
     const flipped = ctx.vehicles.find((v) => v.id !== anchorId);
     if (flipped) return flipped;
@@ -471,7 +478,10 @@ const INTENTS: Intent[] = [
 
 // ── Conversational shortcuts (no tools) ─────────────────────────────────────
 
-const AFFIRM = /^(?:\s*)(yes|yep|yeah|yup|sure|ok|okay|please do|go ahead|do it|go for it|book it|sounds good|that works|please|👍)\b/i;
+// Note: the 👍 alternative sits outside the \b-terminated group — a word
+// boundary needs a \w neighbour, which an emoji never provides, so a lone
+// thumbs-up would otherwise never match.
+const AFFIRM = /^\s*(?:👍|(?:yes|yep|yeah|yup|sure|ok|okay|please do|go ahead|do it|go for it|book it|sounds good|that works|please)\b)/i;
 const DECLINE = /^(?:\s*)(no|nope|nah|not now|not right now|cancel|never mind|nevermind|don'?t)\b/i;
 const GREET = /^(?:\s*)(hi|hey|hello|hiya|yo|good (morning|afternoon|evening)|gday|g'day)\b/i;
 const THANKS = /\b(thanks|thank you|cheers|ta|appreciate it|much appreciated)\b/i;
@@ -634,6 +644,25 @@ function softMatch(norm: string): Intent | null {
   return best;
 }
 
+/** Intents whose builders need at least one vehicle on file to answer. */
+const VEHICLE_INTENTS = new Set([
+  "service",
+  "status",
+  "garage",
+  "connect",
+  "manual",
+  "history",
+]);
+
+/** Honest reply when the member has no vehicles but asks something car-specific. */
+function noVehiclesTurn(ctx: UserContext): AgentTurn {
+  return {
+    say: `I don't have any vehicles on your account yet, ${ctx.member.firstName} — add one and I can help with service, status and how-to questions. In the meantime I can sort your Encore benefits, bookings or a lounge pass.`,
+    steps: [],
+    followups: ["What are my benefits?", "Set up a lounge pass", "Check my bookings"],
+  };
+}
+
 /** Build the turn that runs a stored offer (the answer to "yes"). */
 function runOffer(offer: Offer): AgentTurn {
   return {
@@ -704,12 +733,18 @@ export function plan(
   // for the builders' own sub-resolution, so phrasing variants land the same.
   const norm = normalize(msg);
 
-  // "Yes / go ahead" — run whatever the agent last offered.
-  if (AFFIRM.test(msg) && memory.offer) {
+  const wordCount = msg.split(/\s+/).filter(Boolean).length;
+
+  // "Yes / go ahead" — run whatever the agent last offered. Only short-circuit
+  // when the message is essentially just an affirmation, so a correction like
+  // "yes but connect my other car instead" still routes to intent matching.
+  if (AFFIRM.test(msg) && memory.offer && wordCount <= 4) {
     return runOffer(memory.offer);
   }
-  // "No / not now" — acknowledge, clear the offer.
-  if (DECLINE.test(msg) && msg.split(/\s+/).length <= 4) {
+  // "No / not now" — acknowledge, clear the offer. Gated on a standing offer so
+  // "cancel my service" / "don't forget my booking" route to intents instead of
+  // being misread as a decline.
+  if (DECLINE.test(msg) && memory.offer && wordCount <= 4) {
     return {
       say: "No problem — I'll leave it. Anything else I can do?",
       steps: [],
@@ -756,6 +791,15 @@ export function plan(
   // Collect every matching intent (ordered by specificity) for compound asks.
   const matches = INTENTS.filter((i) => i.test.test(norm));
 
+  // No vehicles on file → vehicle-dependent intents have nothing to act on.
+  // Answer honestly rather than dereferencing a missing default vehicle.
+  if (
+    ctx.vehicles.length === 0 &&
+    matches.some((m) => VEHICLE_INTENTS.has(m.id))
+  ) {
+    return noVehiclesTurn(ctx);
+  }
+
   if (matches.length === 0) {
     // Bare "yes/ok" with nothing pending — ask, don't guess.
     if (AFFIRM.test(msg) && msg.split(/\s+/).length <= 3) {
@@ -770,17 +814,19 @@ export function plan(
           ],
       };
     }
-    // Anything about the curated picks — a follow-up right after we showed
-    // escapes ("how do I book one?", "tell me about Raes"), or any message that
-    // names a pick — routes to the honest concierge handoff, not a pivot.
-    const lastWasTravel = (memory.lastToolIds ?? []).includes("recommend-travel");
-    if (lastWasTravel || mentionsTravelPick(norm)) {
+    // A message that explicitly names a curated pick ("tell me about Raes")
+    // is a strong signal — route straight to the honest concierge handoff.
+    if (mentionsTravelPick(norm)) {
       return conciergeArranged(ctx, "stay");
     }
     // Soft keyword match — catch natural phrasings the strict regexes miss and
-    // route to the best-fitting intent before giving up.
+    // route to the best-fitting intent before any sticky-context fallback, so
+    // an unrelated ask after a travel turn ("how's my odometer") isn't hijacked.
     const soft = softMatch(norm);
     if (soft) {
+      if (ctx.vehicles.length === 0 && VEHICLE_INTENTS.has(soft.id)) {
+        return noVehiclesTurn(ctx);
+      }
       return soft.build(ctx, norm, memory);
     }
     // Names a specific car ("tell me about my UX", "the NX") but with no action
@@ -793,6 +839,12 @@ export function plan(
         followups: ["Book a service", "See service history"],
       };
     }
+    // Sticky travel context, only as a last resort: a contentless follow-up
+    // right after we showed escapes ("how do I book one?") routes to the handoff
+    // rather than the capability list.
+    if ((memory.lastToolIds ?? []).includes("recommend-travel")) {
+      return conciergeArranged(ctx, "stay");
+    }
     // Genuinely unrecognised — honest capabilities, no faked action or pivot.
     return fallback(ctx);
   }
@@ -804,25 +856,35 @@ export function plan(
 
   // Compound request — merge turns. Steps concat in specificity order,
   // de-duped by tool so overlapping intents (service ⊃ status) don't repeat.
-  const built = matches.slice(0, 3).map((i) => i.build(ctx, norm, memory));
+  const built = matches
+    .slice(0, 3)
+    .map((intent) => ({ intent, turn: intent.build(ctx, norm, memory) }));
   const seen = new Set<string>();
   const steps: PlanStep[] = [];
-  for (const turn of built) {
+  for (const { turn } of built) {
     for (const s of turn.steps) {
       if (seen.has(s.toolId)) continue;
       seen.add(s.toolId);
       steps.push(s);
     }
   }
+  const finalSteps = steps.slice(0, 4);
   const followups = Array.from(
-    new Set(built.flatMap((t) => t.followups))
+    new Set(built.flatMap((b) => b.turn.followups))
   ).slice(0, 3);
+
+  // Speak only the intents whose steps actually survived the dedup + 4-step cap,
+  // so the spoken list never claims work the plan won't run.
+  const survivingTools = new Set(finalSteps.map((s) => s.toolId));
+  const spoken = built
+    .filter((b) => b.turn.steps.some((s) => survivingTools.has(s.toolId)))
+    .map((b) => intentPhrase(b.intent));
 
   return {
     say: `On it, ${ctx.member.firstName} — I'll take care of ${listPhrase(
-      matches.slice(0, 3).map(intentPhrase)
+      spoken
     )} in order.`,
-    steps: steps.slice(0, 4),
+    steps: finalSteps,
     followups,
   };
 }
@@ -930,11 +992,19 @@ export async function runTurn(
     }
 
     try {
-      rs.result = await tool.run(rs.args, tctx);
-      rs.status = rs.result.ok ? "done" : "error";
-    } catch {
+      // Execute the tool directly. The pre-run cancellation checks above already
+      // abort before any side effect; once the tool has run its result stands —
+      // overwriting a completed success with an "interrupted" error here would
+      // misreport an action (flyout opened / booking written) that fully ran.
+      const result: ToolResult = await tool.run(rs.args, tctx);
+      rs.result = result;
+      rs.status = result.ok ? "done" : "error";
+      // Telemetry: structural only — never the human-readable summary (PII).
+      void logEvent("tool-run", { toolId: rs.toolId, ok: result.ok });
+    } catch (err) {
       rs.status = "error";
       rs.result = { ok: false, summary: "That didn't go through — let's try another way." };
+      void logEvent("tool-run-error", { toolId: rs.toolId, error: String(err) });
     }
     emit();
   }

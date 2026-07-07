@@ -561,6 +561,117 @@
 .upcoming__cancel:hover {
   color: var(--error);
 }
+/* Grouped sections (Upcoming / Previous) within the Bookings flyout. */
+.upcoming__section + .upcoming__section {
+  margin-top: var(--space-6);
+}
+.upcoming__heading {
+  margin: 0 0 var(--space-4);
+  font-size: var(--ld-s-typography-label1-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.upcoming__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.upcoming__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  transition: color var(--dur-2) var(--ease);
+}
+.upcoming__action:hover {
+  color: var(--fg-strong);
+}
+
+/* ---- Edit booking ---- */
+.editbk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.editbk__field {
+  display: block;
+}
+.editbk__field .field__label {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+.editbk__times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.editbk__time {
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg);
+  transition: border-color var(--dur-2) var(--ease),
+    background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+}
+.editbk__time:hover {
+  border-color: var(--fg-muted);
+}
+.editbk__time.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--fg-on-accent);
+}
+
+/* ---- Booking details ---- */
+.bookdtl__status {
+  display: inline-block;
+  margin-bottom: var(--space-5);
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+}
+.bookdtl__status--upcoming {
+  color: var(--accent-bright);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border-strong));
+}
+.bookdtl__status--past {
+  color: var(--fg-muted);
+  border: 1px solid var(--border-strong);
+}
+.bookdtl__note {
+  margin-top: var(--space-5);
+}
+.bookdtl__note .field__label {
+  display: block;
+  margin-bottom: var(--space-2);
+}
+.bookdtl__notebody {
+  margin: 0;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg);
+}
+
+/* ---- Confirmation tertiary link (e.g. "View details") ---- */
+.fly__link {
+  display: inline-block;
+  margin-top: var(--space-4);
+  font-size: var(--ld-s-typography-label1-font-size);
+  letter-spacing: var(--ld-s-typography-label1-letter-spacing);
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  transition: color var(--dur-2) var(--ease);
+}
+.fly__link:hover {
+  color: var(--fg-strong);
+}
 
 /* ---- Concierge ---- */
 .concierge2__head {

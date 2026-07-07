@@ -12,7 +12,13 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
 
   // Interactive booking flow, surfaced inline in the concierge thread.
   if (card.kind === "booking-flow") {
-    return <AgentBookingForm flow={card.flow} vehicleName={card.vehicleName} />;
+    return (
+      <AgentBookingForm
+        flow={card.flow}
+        vehicleName={card.vehicleName}
+        vehicleId={card.vehicleId}
+      />
+    );
   }
 
   if (card.kind === "booking") {
@@ -23,6 +29,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
         </span>
         <div className="agent-card__body">
           <h4 className="agent-card__title">{card.title}</h4>
+          {card.source && <div className="agent-card__source">{card.source}</div>}
           <p className="agent-card__meta">{card.detail}</p>
           <p className="agent-card__when">{card.when}</p>
         </div>
@@ -45,6 +52,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
         <h4 className="agent-card__title">
           <Car width={15} height={15} /> {card.name}
         </h4>
+        {card.source && <div className="agent-card__source">{card.source}</div>}
         <dl className="agent-card__rows">
           {card.rows.map((r) => (
             <div key={r.label} className="agent-card__row">
@@ -61,6 +69,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
     return (
       <div className="agent-card">
         <h4 className="agent-card__title">{card.title}</h4>
+        {card.source && <div className="agent-card__source">{card.source}</div>}
         <dl className="agent-card__rows">
           {card.rows.map((r) => (
             <div key={r.label} className="agent-card__row">
@@ -76,6 +85,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
   if (card.kind === "benefits") {
     return (
       <div className="agent-card agent-card--benefits">
+        {card.source && <div className="agent-card__source">{card.source}</div>}
         <div className="agent-card__tier">
           <span className="agent-card__tierbadge">{card.tier}</span>
           <span className="agent-card__points">{card.points} pts</span>
@@ -92,6 +102,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
   if (card.kind === "offers") {
     return (
       <div className="agent-card agent-card--offers">
+        {card.source && <div className="agent-card__source">{card.source}</div>}
         {card.items.map((o) => (
           <div key={o.id} className="agent-offer">
             <div
@@ -117,6 +128,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
         <h4 className="agent-card__title">
           <BookOpen width={15} height={15} /> {card.title}
         </h4>
+        {card.source && <div className="agent-card__source">{card.source}</div>}
         {card.section && <p className="agent-card__meta">{card.section}</p>}
         {card.body && <p className="agent-card__body">{card.body}</p>}
         {card.topics && card.topics.length > 0 && (
@@ -148,6 +160,7 @@ export function AgentResultCard({ card }: { card: ResultCard }) {
   if (card.kind === "history") {
     return (
       <div className="agent-card">
+        {card.source && <div className="agent-card__source">{card.source}</div>}
         <ul className="agent-card__history">
           {card.rows.map((r) => (
             <li key={r.title}>

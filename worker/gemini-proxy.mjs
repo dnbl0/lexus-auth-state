@@ -23,12 +23,20 @@ function getHandler(env) {
 }
 
 function corsHeaders(env) {
-  return {
-    "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*",
+  const headers = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "86400",
   };
+  // Only advertise cross-origin access when an origin is explicitly allow-listed.
+  // Same-origin requests (the app calling its own proxy) don't need this header,
+  // so omitting it by default stops the proxy being usable as an open Gemini
+  // relay by arbitrary origins. Set ALLOWED_ORIGIN to your site to enable CORS.
+  if (env.ALLOWED_ORIGIN) {
+    headers["Access-Control-Allow-Origin"] = env.ALLOWED_ORIGIN;
+    headers["Vary"] = "Origin";
+  }
+  return headers;
 }
 
 export default {

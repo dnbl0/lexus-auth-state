@@ -5,6 +5,8 @@ import { useDialogFocus } from "../../lib/useDialogFocus";
 import type { Section } from "../../data/dashboard";
 import type { SubView } from "../../App";
 import { AgentSteps } from "./AgentSteps";
+import { AgentDebugPanel } from "./AgentDebugPanel";
+import { requestHandoff } from "../../lib/telemetry";
 import {
   Sparkles,
   Car,
@@ -55,6 +57,16 @@ export function AgentPanel({
 
   const ctx = agent.snapshot();
   const empty = agent.messages.length === 0;
+  // Announce only completed agent replies to assistive tech. Streaming the text
+  // character-by-character into a live region would spam/garble announcements,
+  // so the thread itself is not a live region — this dedicated status node is.
+  const lastAgentSaid = (() => {
+    for (let i = agent.messages.length - 1; i >= 0; i--) {
+      const m = agent.messages[i];
+      if (m.role === "agent" && !m.streaming && m.text) return m.text;
+    }
+    return "";
+  })();
   // Pre-first-token gap (mostly the Gemini round-trip): busy with nothing back
   // for this turn yet — the last message is still the user's.
   const last = agent.messages[agent.messages.length - 1];
@@ -62,6 +74,36 @@ export function AgentPanel({
 
   // Modal a11y: Esc, focus trap, initial focus (composer), focus restore.
   useDialogFocus({ open, onClose: flyout.close, containerRef: panelRef, initialFocusRef: inputRef });
+
+  // Onboarding: first-run explanation & privacy summary. Persisted locally.
+  const [onboarded, setOnboarded] = useState(() =>
+    typeof window !== "undefined" ? Boolean(localStorage.getItem("lexus.agent.onboarded")) : false
+  );
+  const [handoffBusy, setHandoffBusy] = useState(false);
+  const [showDebug, setShowDebug] = useState(false);
+
+  const confirmOnboard = () => {
+    try {
+      localStorage.setItem("lexus.agent.onboarded", "1");
+    } catch {}
+    setOnboarded(true);
+  };
+
+  const requestCallback = async () => {
+    setHandoffBusy(true);
+    try {
+      // Package a short transcript for the human concierge. Steps messages
+      // carry no prose, so they're excluded (and have no `text` field).
+      const transcript = agent.messages
+        .slice(-10)
+        .flatMap((m) => (m.role === "steps" ? [] : [{ role: m.role, text: m.text }]));
+      const ok = await requestHandoff({ transcript, member: ctx.member?.firstName });
+      // eslint-disable-next-line no-alert
+      alert(ok ? "Callback requested — concierge will reach out." : "Callback request failed — please call Encore concierge.");
+    } finally {
+      setHandoffBusy(false);
+    }
+  };
 
   // Stop in-flight streams the moment the panel closes; reset scroll on open.
   useEffect(() => {
@@ -141,6 +183,11 @@ export function AgentPanel({
               {agent.busy ? "Working on it…" : `Your Lexus concierge`}
             </p>
           </div>
+          <div style={{ marginLeft: 8 }}>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowDebug((s) => !s)}>
+              DEV
+            </button>
+          </div>
           {!empty && (
             <button
               type="button"
@@ -167,13 +214,20 @@ export function AgentPanel({
               <span className="agent-welcome__orb" aria-hidden="true">
                 <Sparkles width={24} height={24} />
               </span>
-              <h2 className="agent-welcome__hi">
-                {ctx.greeting}, {ctx.member.firstName}.
-              </h2>
-              <p className="agent-welcome__lead">
-                I'm Encore AI. I know your vehicles, benefits and bookings —
-                how can I help?
-              </p>
+              <h2 className="agent-welcome__hi">{ctx.greeting}, {ctx.member.firstName}.</h2>
+              {!onboarded ? (
+                <div className="agent-onboard">
+                  <p className="agent-onboard__lead">Meet Lexus Concierge — your in-app assistant for bookings, benefits and vehicle help.</p>
+                  <p className="agent-onboard__privacy">This assistant can reference your vehicles, bookings and profile stored in this app. Transcripts persist locally; you can clear them anytime. For urgent human help, call Encore concierge on 1800 023 009.</p>
+                  <div className="agent-onboard__actions">
+                    <button type="button" className="btn btn--primary" onClick={confirmOnboard}>Got it</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="agent-welcome__lead">I'm Encore AI. I know your vehicles, benefits and bookings — how can I help?</p>
+                </>
+              )}
 
               <div className="agent-starters">
                 {STARTERS.map((s) => (
@@ -197,7 +251,7 @@ export function AgentPanel({
               </div>
             </div>
           ) : (
-            <div className="agent-thread" role="log" aria-live="polite">
+            <div className="agent-thread" role="log">
               {agent.messages.map((m) => {
                 if (m.role === "user") {
                   return (
@@ -253,6 +307,13 @@ export function AgentPanel({
               )}
             </div>
           )}
+
+          {/* Polite announcements for screen readers — completed replies only. */}
+          <div className="sr-only" role="status" aria-live="polite">
+            {lastAgentSaid}
+          </div>
+
+          {showDebug && <div style={{ padding: 8 }}><AgentDebugPanel /></div>}
 
           {showJump && (
             <button
@@ -324,6 +385,15 @@ export function AgentPanel({
               <>
                 <MessageCircle width={12} height={12} /> Prefer a human? Encore
                 concierge is on 1800 023 009, 24/7.
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={requestCallback}
+                  disabled={handoffBusy}
+                  style={{ marginLeft: 12 }}
+                >
+                  {handoffBusy ? "Requesting…" : "Request callback"}
+                </button>
               </>
             )}
           </p>
