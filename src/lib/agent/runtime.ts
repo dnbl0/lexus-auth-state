@@ -120,12 +120,23 @@ export function stepFor(
  * ("the UX", "my NX"), then a "other/different car" flip against memory, then
  * a caller-supplied preference, falling back to the primary vehicle.
  */
+// Short model codes that collide with everyday words (e.g. Lexus "IS" →
+// \bis\b would match "what IS my odometer"). A 2-letter token equal to one of
+// these is never treated as a vehicle mention, so no message is mis-resolved
+// to the wrong car.
+const COMMON_WORD_TOKENS = new Set([
+  "is", "as", "in", "on", "at", "to", "up", "us", "we", "an", "am",
+  "of", "or", "so", "hi", "ok", "it", "my", "by", "be", "do", "go", "no",
+]);
+
 /** A vehicle named explicitly by its model token ("the UX", "my NX"), else none. */
 function resolveNamedVehicle(message: string, ctx: UserContext): VehicleView | undefined {
   const msg = message.toLowerCase();
   return ctx.vehicles.find((v) => {
     const token = v.shortName.split(" ")[0].toLowerCase();
-    return token.length >= 2 && new RegExp(`\\b${token}\\b`).test(msg);
+    if (token.length < 2) return false;
+    if (token.length === 2 && COMMON_WORD_TOKENS.has(token)) return false;
+    return new RegExp(`\\b${token}\\b`).test(msg);
   });
 }
 
@@ -521,7 +532,7 @@ const SOFT_KEYWORDS: Record<string, string[]> = {
     "roadside", "breakdown", "broke down", "broken down", "tow", "towed",
     "stranded", "flat tyre", "flat tire", "flat battery", "dead battery",
     "jump start", "wont start", "not starting", "accident", "crash",
-    "drivecare", "emergency", "stuck", "help me", "punctur",
+    "drivecare", "emergency", "stuck", "punctur",
   ],
   service: [
     "service", "servicing", "serviced", "book it in", "mechanic", "logbook",
@@ -596,8 +607,12 @@ const SOFT_KEYWORDS: Record<string, string[]> = {
     "how is my car", "health", "condition", "roadworthy", "is it due",
   ],
   manual: [
-    "manual", "handbook", "owners guide", "user guide", "how do i", "how to",
-    "what does", "charge", "charging", "top up", "range", "how far",
+    // No generic question stems ("how do i" / "how to" / "what does") — they
+    // matched ANY how-to phrasing (e.g. "how do I book one?") and confidently
+    // mis-routed to the owner's manual. The manual intent is carried by its
+    // topic words (charge, tyre pressure, warning light, specs…), not the stem.
+    "manual", "handbook", "owners guide", "user guide",
+    "charge", "charging", "top up", "range", "how far",
     "warning light", "dash light", "engine light", "drive mode", "eco mode",
     "sport mode", "tyre pressure", "tire pressure", "psi", "battery care",
     "battery health", "battery", "pair my phone", "bluetooth", "carplay", "android auto",
@@ -800,6 +815,24 @@ export function plan(
     return noVehiclesTurn(ctx);
   }
 
+  // Right after we've shown travel picks, a referential booking/pricing
+  // follow-up ("how do I book one?", "how much to reserve it?") is about those
+  // escapes — route to the honest concierge handoff. Tightly guarded so it can
+  // neither hijack a concrete new intent ("book my service" matches `service`,
+  // so `every` is false) nor a genuine manual question ("how do I charge it"
+  // has no booking/price word): it fires only when nothing but the manual
+  // intent matched AND the message carries a booking/price word AND a pronoun
+  // pointing back at the picks.
+  const lastWasTravel = (memory.lastToolIds ?? []).includes("recommend-travel");
+  if (
+    lastWasTravel &&
+    matches.every((m) => m.id === "manual") &&
+    /\b(book|reserve|reservation|stay|how much|price|cost)\b/.test(norm) &&
+    /\b(one|it|them|these|those|that)\b/.test(norm)
+  ) {
+    return conciergeArranged(ctx, "stay");
+  }
+
   if (matches.length === 0) {
     // Bare "yes/ok" with nothing pending — ask, don't guess.
     if (AFFIRM.test(msg) && msg.split(/\s+/).length <= 3) {
@@ -840,9 +873,9 @@ export function plan(
       };
     }
     // Sticky travel context, only as a last resort: a contentless follow-up
-    // right after we showed escapes ("how do I book one?") routes to the handoff
-    // rather than the capability list.
-    if ((memory.lastToolIds ?? []).includes("recommend-travel")) {
+    // right after we showed escapes routes to the handoff rather than the
+    // capability list.
+    if (lastWasTravel) {
       return conciergeArranged(ctx, "stay");
     }
     // Genuinely unrecognised — honest capabilities, no faked action or pivot.

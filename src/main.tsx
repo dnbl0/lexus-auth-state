@@ -5,6 +5,7 @@ import { FlyoutProvider } from "./flyout/FlyoutProvider";
 import { ToastProvider } from "./components/Toast";
 import "./styles/global.css";
 import "./styles/dashboard.css";
+import "./styles/dashboard-alt.css";
 import "./styles/carousel.css";
 import "./styles/flyout.css";
 import "./styles/agent.css";

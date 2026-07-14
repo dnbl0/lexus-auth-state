@@ -21,6 +21,7 @@ import { LoginScreen } from "./components/auth/LoginScreen";
 import { RegisterScreen } from "./components/auth/RegisterScreen";
 import { ResetScreen } from "./components/auth/ResetScreen";
 import { DashboardSkeleton } from "./components/DashboardSkeleton";
+import { DashboardAlt } from "./components/DashboardAlt";
 import { ArrowRight } from "./components/icons";
 import { accounts, type AccountId } from "./data/accounts";
 import { useScrollReveal } from "./lib/useScrollReveal";
@@ -147,6 +148,11 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [accountId, setAccountId] = useState<AccountId>("owner");
   const account = accounts[accountId];
+
+  // Alternative home page — opt in via `?home=alt` on the URL.
+  const useAltHome =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("home") === "alt";
 
   // Each account carries its own colour scheme: the base/guest tier is a
   // light marketing surface, the owner tier respects the stored Settings
@@ -292,6 +298,15 @@ export default function App() {
             {section === "Dashboard" &&
               (loading ? (
                 <DashboardSkeleton />
+              ) : useAltHome ? (
+                <DashboardAlt
+                  account={account}
+                  onAllBenefits={() => setSection("Encore")}
+                  onOpenBenefit={openBenefit}
+                  onManageVehicle={(id) => openVehicle(id)}
+                  onLinkVehicle={() => goSection("My Lexus")}
+                  onNavigate={goSection}
+                />
               ) : (
                 <Dashboard
                   account={account}

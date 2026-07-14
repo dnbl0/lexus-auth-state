@@ -1,10 +1,23 @@
 import { useState } from "react";
 import { DataTable } from "./Table";
-import { ChevronRight } from "./icons";
+import { ChevronRight, Check } from "./icons";
 import { PointsSparkline } from "./PointsSparkline";
 import { useFlyout } from "../flyout/FlyoutProvider";
 import { dealers } from "../data/service";
 import { commsPreferences, type DetailRow, type PaymentMethod } from "../data/profile";
+
+/** Expiry state from an MM/YY string, for the card's status flag. */
+function expiryState(expiry: string, now: Date = new Date()): "ok" | "soon" | "expired" {
+  const m = /^(\d{2})\/(\d{2})$/.exec(expiry.trim());
+  if (!m) return "ok";
+  const month = Number(m[1]); // 1-based
+  const year = 2000 + Number(m[2]);
+  // Last day of the expiry month — the card is valid through month-end.
+  const end = new Date(year, month, 0, 23, 59, 59);
+  if (end.getTime() < now.getTime()) return "expired";
+  const monthsLeft = (year - now.getFullYear()) * 12 + (month - 1 - now.getMonth());
+  return monthsLeft <= 3 ? "soon" : "ok";
+}
 
 export function ProfilePage({
   profile,
@@ -166,22 +179,50 @@ export function ProfilePage({
             </header>
             <ul className="paylist">
               {shownPayments.length === 0 && (
-                <li className="payrow">
-                  <span className="payrow__exp">
+                <li className="paycard paycard--empty">
+                  <span className="paycard__empty">
                     No payment methods available on this account.
                   </span>
                 </li>
               )}
-              {shownPayments.map((p) => (
-                <li key={p.id} className="payrow">
-                  <span className="payrow__brand">{p.brand}</span>
-                  <div className="payrow__text">
-                    <span className="payrow__num">•••• {p.last4}</span>
-                    <span className="payrow__exp">Expires {p.expiry}</span>
-                  </div>
-                  {p.primary && <span className="chip">Primary</span>}
-                </li>
-              ))}
+              {shownPayments.map((p) => {
+                const exp = expiryState(p.expiry);
+                return (
+                  <li
+                    key={p.id}
+                    className={`paycard${p.primary ? " paycard--primary" : ""}`}
+                    data-brand={p.brand.toLowerCase()}
+                  >
+                    <span className="paycard__face" aria-hidden="true">
+                      <span className="paycard__chip" />
+                      <span className="paycard__brandmark">{p.brand}</span>
+                    </span>
+                    <div className="paycard__body">
+                      <span className="paycard__name">
+                        {p.brand}{" "}
+                        <span className="paycard__num">
+                          <span aria-hidden="true">•••• </span>
+                          <span className="sr-only">ending </span>
+                          {p.last4}
+                        </span>
+                      </span>
+                      <span className="paycard__meta">
+                        Expires {p.expiry}
+                        {exp !== "ok" && (
+                          <span className={`paycard__flag paycard__flag--${exp}`}>
+                            {exp === "soon" ? "Expiring soon" : "Expired"}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    {p.primary && (
+                      <span className="paycard__badge">
+                        <Check width={12} height={12} /> Primary
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </div>

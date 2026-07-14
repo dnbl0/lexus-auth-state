@@ -89,6 +89,43 @@ describe('planner', () => {
     expect(turn.say).toMatch(/service/i);
     expect(turn.say).toMatch(/lounge/i);
   });
+
+  // Regression: "how do I book one?" after travel picks must NOT open the
+  // owner's manual (the reported hallucination) — it's about the escapes.
+  it('routes a booking follow-up after travel picks to the concierge, not the manual', () => {
+    const ctx = buildUserContext(live);
+    const memory: Memory = { lastToolIds: ['recommend-travel'] };
+    for (const q of ['how do I book one?', 'how much to book one?', 'can I reserve one?']) {
+      const turn = plan(q, ctx, memory);
+      expect(turn.steps).toHaveLength(0);
+      expect(turn.say).not.toMatch(/manual|brochure/i);
+      expect(turn.say).toMatch(/concierge/i);
+    }
+  });
+
+  // ...but a genuine manual question after travel still opens the manual.
+  it('still answers a real manual question after travel picks', () => {
+    const ctx = buildUserContext(live);
+    const memory: Memory = { lastToolIds: ['recommend-travel'] };
+    const turn = plan('how do I charge it?', ctx, memory);
+    expect(turn.steps[0]?.toolId).toBe('owners-manual');
+  });
+
+  // ...and a concrete new intent after travel is never hijacked.
+  it('does not hijack a concrete intent after travel picks', () => {
+    const ctx = buildUserContext(live);
+    const memory: Memory = { lastToolIds: ['recommend-travel'] };
+    const turn = plan('book my service', ctx, memory);
+    expect(turn.steps[0]?.toolId).toBe('book-service');
+  });
+
+  // "how do I book one?" with no prior travel context is answered honestly
+  // (capabilities), never confidently RUN against the manual tool.
+  it('does not run the manual tool for a generic "how do I book" with no context', () => {
+    const ctx = buildUserContext(live);
+    const turn = plan('how do I book one?', ctx, {});
+    expect(turn.steps).toHaveLength(0);
+  });
 });
 
 describe('runtime runTurn', () => {

@@ -5,7 +5,7 @@
   position: fixed;
   z-index: 300;
   left: 50%;
-  bottom: 28px;
+  bottom: calc(28px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -13,6 +13,10 @@
   gap: 12px;
   width: max-content;
   max-width: min(440px, calc(100vw - 32px));
+  /* Cap height on short/landscape viewports so a toast stack can't run
+     off-screen. */
+  max-height: calc(100dvh - 56px);
+  overflow: hidden;
   pointer-events: none;
 }
 

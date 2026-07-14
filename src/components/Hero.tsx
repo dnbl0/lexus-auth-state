@@ -1,4 +1,5 @@
 import { timeBasedGreeting, timeBand } from "../data/dashboard";
+import { HeroLockup } from "./HeroLockup";
 
 export interface HeroCta {
   label: string;
@@ -58,21 +59,18 @@ export function Hero({
       <div className="hero__scrim" />
       <div className="hero__wash" aria-hidden="true" />
       <div className="shell hero__content">
-        {/* Lexus senkei (inari) brand line. */}
-        <span className="hero__senkei" aria-hidden="true" />
         {marketing ? (
           <>
             <p className="hero__eyebrow">{marketing.eyebrow}</p>
-            <h1 className="hero__title">{marketing.title}</h1>
+            {/* Senkei + heading, per the Figma "Hero Lockup" atom. */}
+            <HeroLockup line1={marketing.title} senkei="top" />
             <p className="hero__lead">{marketing.lead}</p>
             <HeroCtas ctas={marketing.ctas} />
           </>
         ) : (
           <>
-            <h1 className="hero__title">
-              {timeBasedGreeting()},<br />
-              <span className="hero__name">{member.firstName}</span>
-            </h1>
+            {/* Senkei + greeting/name, per the Figma "Hero Lockup" atom. */}
+            <HeroLockup line1={`${timeBasedGreeting()},`} line2={member.firstName} />
             {ctas && ctas.length > 0 && <HeroCtas ctas={ctas} />}
           </>
         )}

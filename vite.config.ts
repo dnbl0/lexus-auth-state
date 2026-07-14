@@ -107,6 +107,27 @@ function geminiProxy(env: Record<string, string>): PluginOption {
         });
         return;
       }
+        if (req.url === "/api/agent-event") {
+          let body = "";
+          req.on("data", (c: Buffer) => (body += c));
+          req.on("end", () => {
+            try {
+              const j = JSON.parse(body);
+              // eslint-disable-next-line no-console
+              console.log("[agent-event]", j.type || j, j.task || j);
+              const line = JSON.stringify({ type: "agent-event", ts: new Date().toISOString(), body: j }) + "\n";
+              void fs.appendFile(path.join(logsDir, "agent.log"), line).catch(() => {});
+            } catch (e) {
+              // eslint-disable-next-line no-console
+              console.log("[agent-event] raw", body);
+              const line = JSON.stringify({ type: "agent-event", ts: new Date().toISOString(), raw: body }) + "\n";
+              void fs.appendFile(path.join(logsDir, "agent.log"), line).catch(() => {});
+            }
+            res.statusCode = 204;
+            res.end();
+          });
+          return;
+        }
       return next();
     });
   };

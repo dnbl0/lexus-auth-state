@@ -116,6 +116,13 @@
   color: var(--fg-muted);
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
 }
+/* Touch: raise the nav icon buttons (burger, notification bell) to 44px. */
+@media (pointer: coarse) {
+  .iconbtn {
+    width: 44px;
+    height: 44px;
+  }
+}
 .iconbtn:hover {
   color: var(--fg);
   background: var(--overlay-hover);
@@ -154,7 +161,9 @@
   flex: none;
   color: inherit;
 }
-@media (max-width: 860px) {
+/* Drop the search field before the link row gets tight (links persist down to
+   860px), so the 861–1024px band doesn't crowd links + search + actions. */
+@media (max-width: 1024px) {
   .topnav__search {
     display: none;
   }
@@ -547,6 +556,9 @@
   height: 22px;
   width: auto;
 }
+.encmark__sub {
+  margin-left: 0.35em;
+}
 /* The wordmark is solid white — invert it on the light (guest) theme so it
    stays legible against the light nav. */
 :root[data-theme="light"] .secnav__logo {
@@ -592,7 +604,9 @@
 .hero {
   position: relative;
   width: 100%;
-  height: var(--lx-hero-height, 80vh);
+  /* min-height (not height) so a short/landscape viewport can't clip the
+     bottom-anchored eyebrow + lockup + CTAs under overflow:hidden. */
+  min-height: var(--lx-hero-height, 80vh);
   background: var(--lx-hero-canvas, #161825);
   overflow: hidden;
   display: flex;
@@ -704,14 +718,71 @@
     animation: none;
   }
 }
-/* Lexus senkei brand line — a short inari-orange rule above the hero heading
-   (typography_senkeiLine: 3px solid --ld-color-lexus-inari-500). */
-.hero__senkei {
-  display: block;
+/* Lexus hero lockup — one or two uppercase Nobel heading lines with the
+   inari-orange senkei rule set inline against a line (Figma "Hero Lockup" atom:
+   Nobel Book, 42/48, 2.1px tracking, uppercase, white; 64×3px #ca4b19; 11px gap). */
+.hero-lockup {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 510px;
+}
+.hero-lockup__line {
+  font-family: var(--ld-s-typography-heading2-font-family);
+  font-weight: 300; /* Nobel Book */
+  font-size: 42px;
+  line-height: 48px;
+  letter-spacing: 2.1px;
+  text-transform: uppercase;
+  color: #fff;
+  word-break: break-word;
+}
+.hero-lockup__row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+}
+.hero-lockup__row .hero-lockup__line {
+  flex: 1 0 0;
+  min-width: 0;
+}
+.hero-lockup__senkei {
+  flex-shrink: 0;
   width: 64px;
   height: 3px;
-  margin: 0 0 20px;
-  background: #cc4c19;
+  background: #ca4b19;
+}
+/* Reveal-in-view — each line eases up + fades in over 1s (transform, opacity),
+   staggered by visual order. `.is-in` is toggled by an IntersectionObserver in
+   HeroLockup. The base delay aligns with the hero-content fade (1s) so the
+   headline reads as arriving as the key-visual resolves. */
+.hero-lockup > * {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    transform 1s var(--ease-decelerate, ease),
+    opacity 1s ease;
+  transition-delay: 1s;
+  will-change: transform, opacity;
+}
+.hero-lockup > *:nth-child(2) {
+  transition-delay: 1.14s;
+}
+.hero-lockup > *:nth-child(3) {
+  transition-delay: 1.28s;
+}
+.hero-lockup.is-in > * {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-lockup > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 .hero__eyebrow {
   display: flex;
@@ -1025,7 +1096,9 @@
 /* ---------- Benefit cards ---------- */
 .benefits__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Auto-fit so the card row reflows through the 861–1080px tablet band
+     (2-up) instead of staying 3-up until it snaps to 1-up at 860px. */
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-4);
 }
 .bcard {
@@ -1090,7 +1163,7 @@
 /* ---------- Offers ---------- */
 .offers__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-4);
 }
 
@@ -1614,7 +1687,7 @@
 /* Service experience cards */
 .service__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-6);
 }
 .scard {
@@ -1714,9 +1787,6 @@
   }
 }
 @media (max-width: 860px) {
-  .service__grid {
-    grid-template-columns: 1fr;
-  }
   .page-title {
     font-size: var(--ld-s-typography-heading2-font-size);
   }
@@ -1800,7 +1870,7 @@
 }
 .region__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--space-6);
 }
 
@@ -1962,11 +2032,6 @@
   }
   .valet__side {
     position: static;
-  }
-}
-@media (max-width: 860px) {
-  .region__grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -2340,12 +2405,19 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  /* Scroll wide multi-vehicle comparisons rather than clipping cells (data
+     loss). overflow-y stays effectively visible since rows never exceed height. */
+  overflow-x: auto;
 }
 .garage__compare-row {
   display: grid;
   grid-template-columns: 140px repeat(auto-fit, minmax(140px, 1fr));
   border-top: 1px solid var(--border);
+}
+@media (max-width: 560px) {
+  .garage__compare-row {
+    grid-template-columns: 104px repeat(auto-fit, minmax(104px, 1fr));
+  }
 }
 .garage__compare-row:first-child {
   border-top: none;
@@ -2524,6 +2596,21 @@
 }
 .vhero__cta {
   min-width: 220px;
+}
+@media (max-width: 560px) {
+  /* Let the hero CTA go full-width instead of stranding a 220px button in a
+     ~272px column; tighten the identity row and shrink the avatar. */
+  .vhero__cta {
+    min-width: 0;
+    width: 100%;
+  }
+  .profile__identity {
+    gap: 16px;
+  }
+  .avatar--xl {
+    width: 56px;
+    height: 56px;
+  }
 }
 
 .vdetail__grid {
@@ -2727,7 +2814,9 @@
   margin: 0;
   font-family: var(--ld-s-typography-heading1-font-family);
   font-weight: 300;
-  font-size: 76px;
+  /* Fluid so the metric scales with the card instead of a fixed 76px that
+     collides with the absolutely-positioned car render on narrow phones. */
+  font-size: clamp(46px, 11vw, 76px);
   line-height: 0.92;
   letter-spacing: -0.01em;
   color: var(--fg-strong);
@@ -2811,9 +2900,10 @@
 }
 .dreport__statmain {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: 2px var(--space-4);
 }
 .dreport__statlabel {
   margin: 0;
@@ -2838,13 +2928,12 @@
   font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-muted);
 }
-@media (max-width: 560px) {
-  .dreport__metric {
-    font-size: 60px;
-  }
+@media (max-width: 640px) {
+  /* Metric is fluid (clamp); pull the car render back and fade it so it reads
+     as a backdrop and never crowds the number/label on a full-width card. */
   .dreport__car {
-    width: 56%;
-    opacity: 0.5;
+    width: 46%;
+    opacity: 0.4;
   }
 }
 
@@ -2943,9 +3032,10 @@
 }
 
 /* Accordion (vehicle) */
-.vaccord--static {
-  /* Match the default .card padding so these cards align with the timeline /
-     maintenance cards stacked alongside them. */
+/* Match the default .card padding so these cards align with the timeline /
+   maintenance cards stacked alongside them. Needs both classes to outrank the
+   later `.vaccord { padding: 0 }` (interactive variant) in the cascade. */
+.vaccord.vaccord--static {
   padding: 28px 28px 30px;
 }
 .vaccord--static .vaccord__body {
@@ -3118,10 +3208,13 @@
   background: var(--elevation-inset);
 }
 .footer__inner {
-  height: 72px;
+  min-height: 72px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  padding-block: 16px;
   font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-dim);
 }
@@ -3167,11 +3260,7 @@
   /* Phones get a shorter hero; the cover-fill + crop bias is inherited from the
      base .hero__bg rule. */
   .hero {
-    height: var(--lx-hero-height, 64vh);
-  }
-  .benefits__grid,
-  .offers__grid {
-    grid-template-columns: 1fr;
+    min-height: var(--lx-hero-height, 64vh);
   }
   .topnav__links {
     display: none;
@@ -3184,6 +3273,27 @@
   }
   .hero__title {
     font-size: var(--ld-s-typography-heading1-font-size);
+  }
+  .hero-lockup__line {
+    font-size: 32px;
+    line-height: 38px;
+    letter-spacing: 1.6px;
+  }
+}
+/* Narrowest phones: shrink the lockup + senkei so a long uppercase word can't
+   force an ugly mid-word break, and let the paired hero CTAs wrap their labels
+   rather than overflow the ~272px content box. */
+@media (max-width: 420px) {
+  .hero-lockup__line {
+    font-size: 26px;
+    line-height: 32px;
+    letter-spacing: 1.2px;
+  }
+  .hero-lockup__senkei {
+    width: 40px;
+  }
+  .hero:not(.hero--marketing) .hero__cta {
+    white-space: normal;
   }
 }
 
@@ -3378,6 +3488,178 @@
 .payrow__exp {
   font-size: var(--ld-s-typography-body2-font-size);
   color: var(--fg-muted);
+}
+
+/* ---------- Payment methods — card-style list (profile) ----------
+   Each method reads as a compact payment card: a brand-tinted face with an EMV
+   chip, the masked number, a dated expiry (with a soon/expired flag) and a
+   refined primary badge. */
+.profile__main .paylist {
+  /* Cards respond to the column they sit in, not just the viewport. */
+  container-type: inline-size;
+  container-name: paylist;
+}
+.paycard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  row-gap: 10px;
+  padding: 14px 16px;
+  background: var(--elevation-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.paycard:hover {
+  border-color: var(--border-strong);
+}
+.paycard--empty {
+  justify-content: center;
+  padding: 22px 16px;
+}
+.paycard__empty {
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
+}
+/* Primary — a tier-gradient hairline ring instead of the flat border. */
+.paycard--primary {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--elevation-inset), var(--elevation-inset)) padding-box,
+    var(--tier-gradient) border-box;
+  box-shadow: 0 0 0 1px rgba(var(--tier-clay-rgb), 0.12);
+}
+
+/* Mini card face */
+.paycard__face {
+  position: relative;
+  flex-shrink: 0;
+  width: 58px;
+  height: 40px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #2a2f38, #12151b);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+.paycard__chip {
+  position: absolute;
+  top: 9px;
+  left: 8px;
+  width: 13px;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, #eacf86, #b8873a);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+}
+.paycard__brandmark {
+  position: absolute;
+  right: 7px;
+  bottom: 5px;
+  font-size: 8px;
+  font-weight: var(--ld-s-typography-label1-font-weight);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+}
+/* Brand-tinted faces. */
+.paycard[data-brand="visa"] .paycard__face {
+  background: linear-gradient(135deg, #1c3d70, #0d1a30);
+}
+.paycard[data-brand="amex"] .paycard__face {
+  background: linear-gradient(135deg, #1f6f78, #0d282c);
+}
+.paycard[data-brand="mastercard"] .paycard__face {
+  background: linear-gradient(135deg, #6b3018, #300f08);
+}
+
+.paycard__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Grow to fill (pushing the badge right), but allow shrinking below content
+     width so a tight card wraps the badge instead of overflowing. */
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.paycard__name {
+  font-size: var(--ld-s-typography-body1-font-size);
+  font-weight: var(--ld-s-typography-label1-font-weight);
+  color: var(--fg-strong);
+}
+.paycard__num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1.5px;
+  font-weight: var(--ld-s-typography-body1-font-weight);
+  color: var(--fg);
+}
+.paycard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--ld-s-typography-body2-font-size);
+  color: var(--fg-muted);
+}
+.paycard__flag {
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label2-letter-spacing);
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+.paycard__flag--soon {
+  color: #d98a2b;
+  background: rgba(217, 138, 43, 0.14);
+}
+.paycard__flag--expired {
+  color: #d0584a;
+  background: rgba(208, 88, 74, 0.14);
+}
+.paycard__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: var(--ld-s-typography-label2-font-size);
+  letter-spacing: var(--ld-s-typography-label2-letter-spacing);
+  text-transform: uppercase;
+  color: var(--fg-strong);
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--tier-clay-rgb), 0.14);
+  border: 1px solid rgba(var(--tier-clay-rgb), 0.34);
+}
+.paycard__badge svg {
+  color: rgb(var(--tier-clay-rgb));
+}
+
+/* Narrow column — drop the primary badge to its own full-width row and tighten
+   the card so nothing crowds or clips. Falls back gracefully (via flex-wrap)
+   where container queries aren't supported. */
+@container paylist (max-width: 340px) {
+  .paycard {
+    column-gap: 12px;
+    padding: 12px 13px;
+  }
+  .paycard__face {
+    width: 46px;
+    height: 32px;
+  }
+  .paycard__chip {
+    top: 7px;
+    width: 11px;
+    height: 8px;
+  }
+  .paycard__badge {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+  }
 }
 
 /* Encore membership — points */

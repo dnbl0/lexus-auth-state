@@ -392,8 +392,9 @@ main:focus {
 /* ---------- Concierge floating button ---------- */
 .concierge-fab {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  /* Respect notch / home-indicator insets so the FAB clears the gesture area. */
+  right: calc(24px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
   z-index: 120;
   display: inline-flex;
   align-items: center;

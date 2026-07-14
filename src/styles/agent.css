@@ -562,17 +562,28 @@
   flex: none;
   width: 56px;
   height: 44px;
+  max-width: 100%;
+  object-fit: cover;
+  display: block;
   border-radius: var(--radius-md);
   background-size: cover;
   background-position: center;
   background-color: var(--elevation-inset);
 }
+.agent-offer__text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
 .agent-offer__brand {
+  margin: 0;
   font-size: var(--ld-s-typography-caption1-font-size);
   font-weight: var(--ld-s-typography-label1-font-weight);
   color: var(--fg-strong);
 }
 .agent-offer__loc {
+  margin: 0;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -604,7 +615,10 @@
 /* ---- Footer ---- */
 .agent-foot {
   flex: none;
-  padding: var(--space-3) var(--space-5) var(--space-4);
+  /* Reserve the iOS home-indicator inset so the composer never sits under the
+     gesture strip on a full-height panel. */
+  padding: var(--space-3) var(--space-5)
+    calc(var(--space-4) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface);
 }
@@ -801,7 +815,8 @@
 /* Time grid */
 .agent-bf__times {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Reflow to 2 columns on the narrowest panel instead of cramming 3. */
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: var(--space-2);
 }
 .agent-bf__time {
@@ -812,6 +827,19 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   transition: border-color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+/* Touch devices: raise the most-tapped panel controls to the 44px minimum
+   hit area without altering their pointer/desktop appearance. */
+@media (pointer: coarse) {
+  .agent-composer__send,
+  .agent-composer__stop,
+  .agent-head__close {
+    width: 44px;
+    height: 44px;
+  }
+  .agent-bf__time {
+    min-height: 44px;
+  }
 }
 .agent-bf__time:hover {
   border-color: var(--border-strong);
